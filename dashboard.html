@@ -478,6 +478,7 @@
             <th class="num sortable" data-sort="avgScore">Avg Score<span class="sort-arrow" data-arrow="avgScore"></span></th>
             <th class="num sortable" data-sort="critical" title="Audits that scored 0% (a critical error)">Critical Errors<span class="sort-arrow" data-arrow="critical"></span></th>
             <th class="num sortable" data-sort="orders">Orders<span class="sort-arrow" data-arrow="orders"></span></th>
+            <th class="num sortable" data-sort="loginHrs" title="Effective login hours (PDS System Supply → Effective_Hour), same D-1 window as Orders. PDS and PDS- Mounjaro only.">Login Hrs<span class="sort-arrow" data-arrow="loginHrs"></span></th>
             <th class="num sortable" data-sort="fulfillPct" title="Completed consults ÷ Total consults (Completed + Cancelled + Pending)">Fulfillment %<span class="sort-arrow" data-arrow="fulfillPct"></span></th>
             <th class="num sortable" data-sort="auditPct">Audit %<span class="sort-arrow" data-arrow="auditPct"></span></th>
           </tr></thead>
@@ -1654,6 +1655,16 @@
       /* Fulfillment = Completed consults ÷ Total consults (every status: Completed + Cancelled + Pending), same D-1 window */
       d.fulfillPct = (d.totalConsults!==null && d.totalConsults>0) ? (d.orders/d.totalConsults*100) : null;
     });
+    /* Login Hrs (explicit request 2026-11-30) — PDS / PDS- Mounjaro doctors only, so blank when the project
+       filter leaves both of those out. Same D-1 window as Orders. */
+    var loginApplies = !dwTypes.length || dwTypes.indexOf("PDS")!==-1 || dwTypes.indexOf("PDS- Mounjaro")!==-1;
+    var loginByEmail = (loginApplies && state.loginRows && state.loginRows.length) ? aggregateLoginMinutes(state.loginRows, addDaysIso(state.filter.start, -1), addDaysIso(state.filter.end, -1)) : null;
+    doctorWiseRows.forEach(function(d){
+      d.loginHrs = null;
+      if(!loginByEmail) return;
+      var em = loginEmailFor(d);
+      if(em) d.loginHrs = (loginByEmail[em]||0)/60;
+    });
     /* Generic click-to-sort: whichever column the user last clicked (state.doctorWiseSortCol) ranks
        the table, in the direction they chose (state.doctorWiseSortDir). Text columns (doctor,
        doctorType) compare alphabetically; the rest compare numerically. A row missing that column's
@@ -1675,7 +1686,7 @@
       }
       return a.doctor<b.doctor ? -1 : (a.doctor>b.doctor ? 1 : 0);
     });
-    var DOCTOR_WISE_COL_LABEL = { doctor:"Doctor Name", doctorType:"Doctor Type", count:"Audits Completed", avgScore:"Avg Score", critical:"Critical Errors", orders:"Orders", fulfillPct:"Fulfillment %", auditPct:"Audit %" };
+    var DOCTOR_WISE_COL_LABEL = { doctor:"Doctor Name", doctorType:"Doctor Type", count:"Audits Completed", avgScore:"Avg Score", critical:"Critical Errors", orders:"Orders", loginHrs:"Login Hrs", fulfillPct:"Fulfillment %", auditPct:"Audit %" };
     Array.prototype.forEach.call(document.querySelectorAll("#doctorWiseTable .sort-arrow"), function(el){
       var col = el.getAttribute("data-arrow");
       if(col === state.doctorWiseSortCol){
@@ -1702,8 +1713,8 @@
     state.daCtx = {rows: combinedAuditRows, aud: dwAud, docTypes: dwDocTypes, live: auditLive};
     try { renderDoctorAllocation(); } catch(e){ if(window.console) console.error(e); }
     document.getElementById("doctorWiseBody").innerHTML = doctorWiseRows.length ? doctorWiseRows.map(function(d){
-      return '<tr><td>'+esc(d.doctor)+'</td><td>'+esc(d.doctorType)+'</td><td class="num tnum">'+fmtInt(d.count)+'</td><td class="num tnum">'+fmtPct(d.avgScore,0)+'</td><td class="num tnum"'+(d.critical?' style="color:var(--bad,#d9534f);font-weight:600"':'')+'>'+fmtInt(d.critical||0)+'</td><td class="num tnum">'+(d.orders===null?'—':fmtInt(d.orders))+'</td><td class="num tnum" title="'+(d.totalConsults===null?'':fmtInt(d.orders)+' completed of '+fmtInt(d.totalConsults)+' total consults')+'">'+(d.fulfillPct===null?'—':fmtPct(d.fulfillPct,1))+'</td><td class="num tnum">'+(d.auditPct===null?'—':fmtPct(d.auditPct,1))+'</td></tr>';
-    }).join("") : '<tr><td colspan="8" class="empty-note">'+(auditLive ? "No audited doctors found for this range"+doctorWiseFilterMsg.replace(/^ Filtered to/, " for") : "Connecting to the live audit summary sheet…")+'</td></tr>';
+      return '<tr><td>'+esc(d.doctor)+'</td><td>'+esc(d.doctorType)+'</td><td class="num tnum">'+fmtInt(d.count)+'</td><td class="num tnum">'+fmtPct(d.avgScore,0)+'</td><td class="num tnum"'+(d.critical?' style="color:var(--bad,#d9534f);font-weight:600"':'')+'>'+fmtInt(d.critical||0)+'</td><td class="num tnum">'+(d.orders===null?'—':fmtInt(d.orders))+'</td><td class="num tnum">'+(d.loginHrs===null||d.loginHrs===undefined?'—':d.loginHrs.toFixed(1))+'</td><td class="num tnum" title="'+(d.totalConsults===null?'':fmtInt(d.orders)+' completed of '+fmtInt(d.totalConsults)+' total consults')+'">'+(d.fulfillPct===null?'—':fmtPct(d.fulfillPct,1))+'</td><td class="num tnum">'+(d.auditPct===null?'—':fmtPct(d.auditPct,1))+'</td></tr>';
+    }).join("") : '<tr><td colspan="9" class="empty-note">'+(auditLive ? "No audited doctors found for this range"+doctorWiseFilterMsg.replace(/^ Filtered to/, " for") : "Connecting to the live audit summary sheet…")+'</td></tr>';
 
     if(combinedAuditRows){
       /* MTD banner — always current month through D-1, independent of the filter above (see
@@ -2103,8 +2114,8 @@
   /* rows for the Doctor-wise Excel (its own button and the "Download all" workbook) — Dr ID right after the name */
   function doctorWiseAoa(X){
     function r1(v){ return v===null||v===undefined||isNaN(v) ? "" : Math.round(v*10)/10; }
-    var head = ["Doctor Name","Dr ID","Doctor Type","Audits Completed","Avg Score %","Critical Errors","Orders","Fulfillment %","Audit %"];
-    return [head].concat(X.rows.map(function(d){ return [d.doctor, d.drId||"", d.doctorType, d.count, r1(d.avgScore), d.critical||0, d.orders===null||d.orders===undefined?"":d.orders, r1(d.fulfillPct), r1(d.auditPct)]; }));
+    var head = ["Doctor Name","Dr ID","Doctor Type","Audits Completed","Avg Score %","Critical Errors","Orders","Login Hrs","Fulfillment %","Audit %"];
+    return [head].concat(X.rows.map(function(d){ return [d.doctor, d.drId||"", d.doctorType, d.count, r1(d.avgScore), d.critical||0, d.orders===null||d.orders===undefined?"":d.orders, r1(d.loginHrs), r1(d.fulfillPct), r1(d.auditPct)]; }));
   }
   document.getElementById("doctorWiseXlsx").addEventListener("click", function(){
     var X = state.doctorWiseExport;
@@ -2113,8 +2124,8 @@
     var name = "Doctor-wise_Audit_Summary_"+X.start+"_to_"+X.end;
     if(window.XLSX){
       var ws = XLSX.utils.aoa_to_sheet(data);
-      ws["!cols"] = [{wch:34},{wch:38},{wch:22},{wch:16},{wch:12},{wch:14},{wch:10},{wch:13},{wch:10}];
-      ws["!autofilter"] = {ref: "A1:I"+data.length};
+      ws["!cols"] = [{wch:34},{wch:38},{wch:22},{wch:16},{wch:12},{wch:14},{wch:10},{wch:10},{wch:13},{wch:10}];
+      ws["!autofilter"] = {ref: "A1:J"+data.length};
       var info = XLSX.utils.aoa_to_sheet([["Doctor-wise Audit Summary"],["Range", X.start+" to "+X.end],["Filters", X.filters.length ? X.filters.join(" · ").replace(/__none__/g,"none") : "None"],["Doctors", X.rows.length],["Critical error","An audit that scored 0%"],["Orders","Completed consults in the same range (D-1), Total_Consults Extract 1"],["Downloaded", new Date().toLocaleString("en-IN")]]);
       info["!cols"] = [{wch:16},{wch:70}];
       var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Doctor-wise"); XLSX.utils.book_append_sheet(wb, info, "About");
@@ -2125,7 +2136,7 @@
     }
   });
   function alertNote(msg){ var el=document.getElementById("doctorWiseDesc"); if(el){ el.dataset.prev=el.textContent; el.textContent=msg; setTimeout(function(){ if(el.dataset.prev) el.textContent=el.dataset.prev; }, 2500); } }
-  var DOCTOR_WISE_SORT_DEFAULT_DIR = { doctor:"asc", doctorType:"asc", count:"desc", avgScore:"desc", critical:"desc", orders:"desc", fulfillPct:"desc", auditPct:"desc" };
+  var DOCTOR_WISE_SORT_DEFAULT_DIR = { doctor:"asc", doctorType:"asc", count:"desc", avgScore:"desc", critical:"desc", orders:"desc", loginHrs:"desc", fulfillPct:"desc", auditPct:"desc" };
   Array.prototype.forEach.call(document.querySelectorAll("#doctorWiseTable th.sortable"), function(th){
     th.addEventListener("click", function(){
       var col = th.getAttribute("data-sort");
@@ -3226,6 +3237,49 @@
     return sums;
   }
 
+  /* ---------- Login hours (PDS System Supply) ----------
+     The live "PDS System Supply (Live - 15M)" workbook is too heavy for Google to serve (gviz, Sheets API and
+     IMPORTRANGE all time out), so its numbers come through a small companion sheet:
+       LoginDaily — email | date (YYYY-MM-DD) | minutes   (one row per doctor per day, effective login minutes)
+       Doctors    — DoctorName | Doctorid | Mail Id | DoctorType   (pds_doctors: links Dr ID / name to email) */
+  var FILE_LOGIN = "1vIZ-sIvDExXL8euub4Rh6opkHjqR5ANwuO5yeFFJzVo";
+  state.loginRows = null; state.loginDoctors = null;
+  function loadLoginLive(){
+    function csv(sheet){ return sheetFetch("https://docs.google.com/spreadsheets/d/" + FILE_LOGIN + "/gviz/tq?tqx=out:csv&sheet=" + encodeURIComponent(sheet) + "&_ts=" + Date.now(), {cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.text(); }).then(parseCSV); }
+    return Promise.all([csv("LoginDaily"), csv("Doctors")]).then(function(res){
+      var L = res[0], D = res[1], rows = [], byId = {}, byName = {};
+      var h = (L[0]||[]).map(function(x){ return String(x).trim().toLowerCase(); });
+      var ie = h.indexOf("email"), idt = h.indexOf("date"), im = h.indexOf("minutes");
+      if(ie<0) ie=0; if(idt<0) idt=1; if(im<0) im=2;
+      for(var i=1;i<L.length;i++){
+        var r=L[i]; if(!r) continue;
+        var em=String(r[ie]||"").trim().toLowerCase(), dt=String(r[idt]||"").trim(), mn=parseFloat(String(r[im]||"").replace(/,/g,""));
+        var iso = /^\d{4}-\d{2}-\d{2}/.test(dt) ? dt.slice(0,10) : (parseFlexMDY(dt) || parseDateMDY(dt));
+        if(em && iso && !isNaN(mn)) rows.push([iso, em, mn]);
+      }
+      var dh = (D[0]||[]).map(function(x){ return String(x).trim().toLowerCase(); });
+      var cN = dh.indexOf("doctorname"), cI = dh.indexOf("doctorid"), cM = dh.indexOf("mail id");
+      for(var j=1;j<D.length;j++){
+        var q=D[j]; if(!q) continue;
+        var mail=String(q[cM]||"").trim().toLowerCase(); if(!mail) continue;
+        var id=String(q[cI]||"").trim(); if(id) byId[id]=mail;
+        var nk=normalizeDoctorKey(String(q[cN]||"")); if(nk && !byName[nk]) byName[nk]=mail;
+      }
+      return {rows: rows, byId: byId, byName: byName};
+    });
+  }
+  function aggregateLoginMinutes(rows, start, end){
+    var by = {};
+    (rows||[]).forEach(function(r){ if(r[0]<start || r[0]>end) return; by[r[1]] = (by[r[1]]||0) + r[2]; });
+    return by;
+  }
+  function loginEmailFor(d){
+    var M = state.loginDoctors; if(!M) return null;
+    var ids = String(d.drId||"").split(/\s*,\s*/);
+    for(var i=0;i<ids.length;i++){ if(ids[i] && M.byId[ids[i]]) return M.byId[ids[i]]; }
+    return M.byName[normalizeDoctorKey(d.doctor)] || null;
+  }
+
   function refreshAll(){
     archiveOnce().then(function(arc){ state.archive = arc; if(activeChip==="all"){ var ra = chipRange(activeChip); state.filter.start = ra.start; state.filter.end = ra.end; } render(); }).catch(function(){});
     loadAuditSummaryLive().then(function(rows){
@@ -3339,6 +3393,11 @@
       lastError.csat = "couldn’t reach the live sheet" + (state.csatRows ? " — showing last snapshot" : "") + " (" + (e && e.message ? e.message : "error") + ")";
       render();
     });
+
+    loadLoginLive().then(function(res){
+      state.loginRows = res.rows; state.loginDoctors = {byId: res.byId, byName: res.byName};
+      liveOK.login = true; lastError.login = null; render();
+    }).catch(function(e){ liveOK.login = false; render(); });
 
     loadOrdersLive().then(function(rows){
       rowDropWarning.orders = checkRowCountDrop("orders", rows);
