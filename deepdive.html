@@ -53,7 +53,7 @@
   <footer id="sources"></footer>
 </div>
 
-<script src="cc-core.js?v=20261102c"></script>
+<script src="cc-core.js?v=20261202a"></script>
 <script>
 (function(){
   "use strict";
@@ -92,7 +92,7 @@
     (function(){ var o=R.ordersThrough; if(!o) return; var n=(R.ticketsWaiting||0).toLocaleString("en-IN");
       if(R.noOrders) notes.push("<b>No order data yet for this range.</b> The Orders tab runs to "+U.dateLabel(o)+", so the score and the ticket rates per 1,000 orders can\u2019t be worked out yet. Audit numbers are shown in full.");
       else if(R.ticketsWaiting) notes.push("<b>"+n+" tickets dated after "+U.dateLabel(o)+" are not counted yet.</b> The Orders tab runs to "+U.dateLabel(o)+", so ticket numbers stop there until the order counts for the later days arrive. Audit numbers cover the full range."); })();
-    if(R.audit.incomplete) notes.push("<b>Audit data is incomplete for this range.</b> "+R.audit.missing.map(function(m){ return esc(m.type)+" audits are only held from "+(m.from?U.dateLabel(m.from):"(none)"); }).join("; ")+". Audit numbers below cover what the live sheets still hold.");
+    if(R.audit.incomplete) notes.push("<b>Audit data is incomplete for this range.</b> "+R.audit.missing.map(function(m){ return m.pending ? esc(m.type)+" audits are still loading (the main audit workbook is slow to answer)"+(m.to?" — shown only up to "+U.dateLabel(m.to)+" for now":"") : m.failed ? esc(m.type)+" audits couldn\u2019t be read"+(m.to?" — shown only up to "+U.dateLabel(m.to)+" (past data)":"") : esc(m.type)+" audits are only held from "+(m.from?U.dateLabel(m.from):"(none)"); }).join("; ")+". Audit numbers below cover what the live sheets still hold.");
     if(s < (DATA.ticketFrom||s)) notes.push("Ticket data starts on "+U.dateLabel(DATA.ticketFrom)+".");
     document.getElementById("note").innerHTML = notes.map(function(n){ return '<div class="note">'+n+'</div>'; }).join("");
 
@@ -198,13 +198,17 @@
   function setStatus(){
     var st=DATA.status, bad=Object.keys(st).filter(function(k){ return st[k]!=="ok"; });
     var chip=document.getElementById("status"); chip.className="status-chip"+(bad.length?" warn":"");
-    document.getElementById("statusText").textContent = bad.length ? "Partially live" : "Live from Google Sheets";
+    var pend=DATA.auditPending||[], fail=DATA.auditFailed||[]; if(pend.length) chip.className="status-chip off";
+    document.getElementById("statusText").textContent = pend.length ? "Live · loading "+pend.join(" & ")+" audits…" : fail.length ? "Partially live · "+fail.join(" & ")+" audits not read" : (bad.length ? "Partially live" : "Live from Google Sheets");
     chip.title = Object.keys(st).map(function(k){ return k+": "+st[k]; }).join("\n");
     document.getElementById("through").textContent = U.dateLabel(DATA.through)+(DATA.ordersThrough&&DATA.ordersThrough<DATA.through?" · orders to "+U.dateLabel(DATA.ordersThrough):"");
   }
 
   document.getElementById("sources").innerHTML = sourcesHtml();
-  CC.load().then(function(d){
+  var started=false;
+  function onData(d){
+    if(started){ DATA=d; PERIODS=CC.periods(d); setStatus(); if(PERIODS.length) render(); return; }
+    started=true;
     DATA=d; PERIODS=CC.periods(d); setStatus();
     document.getElementById("method").innerHTML = methodHtml();
     if(!PERIODS.length){ document.getElementById("content").innerHTML='<div class="panel empty">No data could be read from the sheets.</div>'; return; }
@@ -225,7 +229,8 @@
     function onDate(){ if(dF.value && dT.value && dF.value<=dT.value){ RANGE={start:dF.value, end:dT.value}; render(); } }
     dF.addEventListener("change", onDate); dT.addEventListener("change", onDate);
     render();
-  }).catch(function(e){ document.getElementById("content").innerHTML='<div class="panel empty">Could not load data: '+esc(e&&e.message||e)+'</div>'; });
+  }
+  CC.load(onData).then(onData).catch(function(e){ if(started) return; document.getElementById("content").innerHTML='<div class="panel empty">Could not load data: '+esc(e&&e.message||e)+'</div>'; });
 })();
 </script>
 </body>

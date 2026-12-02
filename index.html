@@ -116,7 +116,7 @@
   </footer>
 </div>
 
-<script src="cc-core.js?v=20261102c"></script>
+<script src="cc-core.js?v=20261202a"></script>
 <script>
 (function(){
   "use strict";
@@ -149,7 +149,7 @@
       if(R.noOrders) notes.push("<b>No order data yet for this range.</b> The Orders tab runs to "+U.dateLabel(o)+", so the score and the ticket rates per 1,000 orders can\u2019t be worked out yet. Audit numbers are shown in full.");
       else if(R.ticketsWaiting) notes.push("<b>"+n+" tickets dated after "+U.dateLabel(o)+" are not counted yet.</b> The Orders tab runs to "+U.dateLabel(o)+", so ticket numbers stop there until the order counts for the later days arrive. Audit numbers cover the full range."); })();
     if(R.audit.incomplete){
-      notes.push("<b>Audit data is incomplete for this period.</b> The live "+R.audit.missing.map(function(m){ return esc(m.type)+" sheet"+(m.from?" starts on "+U.dateLabel(m.from):" has no rows"); }).join(", ")+
+      notes.push("<b>Audit data is incomplete for this period.</b> The live "+R.audit.missing.map(function(m){ return m.pending ? esc(m.type)+" sheet is still loading (the main audit workbook is slow to answer)"+(m.to?" — audits shown only up to "+U.dateLabel(m.to)+" for now":"") : m.failed ? esc(m.type)+" sheet couldn\u2019t be read"+(m.to?" — audits shown only up to "+U.dateLabel(m.to)+" (past data)":"") : esc(m.type)+" sheet"+(m.from?" starts on "+U.dateLabel(m.from):" has no rows"); }).join(", ")+
         ", so the audit deductions here only use the audits still held in the sheets. Older audits need an archive sheet (or the BigQuery archive) to be counted.");
     }
     document.getElementById("note").innerHTML = notes.map(function(n){ return '<div class="note">'+n+'</div>'; }).join("");
@@ -367,12 +367,18 @@
     var st = DATA.status, bad = Object.keys(st).filter(function(k){ return st[k]!=="ok"; });
     var chip=document.getElementById("status");
     chip.className = "status-chip"+(bad.length?" warn":"");
-    document.getElementById("statusText").textContent = bad.length ? "Partially live" : "Live from Google Sheets";
+    var pend=DATA.auditPending||[], fail=DATA.auditFailed||[];
+    if(pend.length) chip.className="status-chip off";
+    document.getElementById("statusText").textContent = pend.length ? "Live · loading "+pend.join(" & ")+" audits…" : fail.length ? "Partially live · "+fail.join(" & ")+" audits not read" : (bad.length ? "Partially live" : "Live from Google Sheets");
     chip.title = Object.keys(st).map(function(k){ return k+": "+st[k]; }).join("\n");
     document.getElementById("through").textContent = U.dateLabel(DATA.through)+(DATA.ordersThrough&&DATA.ordersThrough<DATA.through?" · orders to "+U.dateLabel(DATA.ordersThrough):"");
   }
 
-  CC.load().then(function(d){
+  /* first call: set the page up; later call (full data after the slow audit sheet): just redraw */
+  var started=false;
+  function onData(d){
+    if(started){ DATA=d; PERIODS=CC.periods(d); setStatus(); if(PERIODS.length) render(); return; }
+    started=true;
     DATA = d; PERIODS = CC.periods(d); setStatus();
     if(!PERIODS.length){ document.getElementById("content").innerHTML='<div class="panel empty">No data could be read from the sheets.</div>'; return; }
     /* same range chips as the audit dashboard; default MTD */
@@ -397,7 +403,9 @@
       render(); }
     dF.addEventListener("change", onDate); dT.addEventListener("change", onDate);
     render();
-  }).catch(function(e){
+  }
+  CC.load(onData).then(onData).catch(function(e){
+    if(started) return;
     document.getElementById("content").innerHTML='<div class="panel empty">Could not load data: '+esc(e&&e.message||e)+'</div>';
   });
 })();
