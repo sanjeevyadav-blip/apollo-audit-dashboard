@@ -179,6 +179,24 @@
   .svc-note{ margin-top:11px; font-size:11px; color:var(--ink-soft); background:var(--paper);
     border:1px dashed var(--line-strong); border-radius:6px; padding:7px 10px; }
 
+
+  /* ===== story layout (Dec 2026): full-width rows and balanced pairs, no sideways scrolling ===== */
+  :root{color-scheme:light dark}
+  .rowfull{margin-bottom:16px;min-width:0}
+  .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px;align-items:stretch}
+  .row2>.panel{min-width:0}
+  .story-part{margin-top:30px}
+  .part-lede{font-size:12.5px;color:var(--ink-soft);margin:-8px 0 14px;max-width:980px}
+  .rowfull .tbl-wrap, .row2 .tbl-wrap{overflow-x:visible}
+  .rowfull table th, .row2 table th{white-space:normal;line-height:1.3;vertical-align:bottom}
+  .rowfull table td, .row2 table td{white-space:normal}
+  .rowfull table td.num, .row2 table td.num{white-space:nowrap}
+  .da-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .da-grid .tbl-wrap{overflow-x:visible}
+  .tbl-wrap{scrollbar-color:var(--line-strong) transparent}
+  @media (max-width:1100px){ .row2{grid-template-columns:1fr} .da-grid{grid-template-columns:1fr} }
+  @media (max-width:760px){ .rowfull .tbl-wrap, .row2 .tbl-wrap, .da-grid .tbl-wrap{overflow-x:auto} }
+
   /* ===== Tables ===== */
   .tbl-wrap{overflow-x:auto}
   /* Used by the narrow "Auditor working time" table (right column of the auditor/cancellation grid)
@@ -344,7 +362,8 @@
   <div class="mtd-stats" id="mtdStats"></div>
 </div>
 
-<p class="section-label"><span class="n">01</span> Overall Audit Summary</p>
+<p class="section-label"><span class="n">01</span> How much did we audit?</p>
+<p class="part-lede">Volume first: audits completed against consults for the selected range, overall and by project.</p>
 <div class="filter-bar">
   <span class="fb-lbl">Range</span>
   <div class="chip-row" id="chipRow"></div>
@@ -355,8 +374,9 @@
 </div>
 <div class="kpi-row" id="overallKpiRow"></div>
 
+<div class="rowfull">
 <div class="panel" style="margin-bottom:24px">
-  <p class="section-label" style="margin-bottom:14px"><span class="n">02</span> Project&#8209;wise Audit Summary</p>
+  <h2 style="margin-bottom:12px">Project&#8209;wise Audit Summary</h2>
   <div class="tbl-wrap">
     <table>
       <thead><tr><th>Audit Type</th><th class="num" title="Booked level: every Extract 1 status (Completed + Cancelled + Pending)">Total Consult</th><th class="num" title="Extract 1 consults with Status Completed only — the % Audited denominator. PDS Cancellation: its cancelled-consult pool.">Completed Consult</th><th class="num">Total Lead</th><th class="num">Audits Completed</th><th class="num">Avg Audit Score</th><th class="num">% Audited</th></tr></thead>
@@ -378,31 +398,40 @@
   </div>
   <p class="desc" id="consultWindowNote" style="margin:12px 0 0"></p>
 </div>
+</div>
 
-<div style="display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start;margin-bottom:30px;min-width:0" id="auditorCancelGrid">
-  <div class="col" style="min-width:0">
-    <div class="panel">
-      <p class="section-label" style="margin-bottom:4px"><span class="n">03</span> Auditor&#8209;wise Allocation Summary</p>
-      <p class="desc" style="margin-bottom:14px">"Working Days" = dates the auditor was assigned &ge;1 audit, ticket, or CSAT review. "Avg Audits/Day" = Total Assigned &divide; Working Days &mdash; i.e. <b>count</b> per working day, not time. Days off aren&rsquo;t averaged in. Patient Tickets (escalation ticket audits) and CSAT Audits (negative-review appointment audits) are now included as their own columns, folded into Total Assigned. Training Time (from logged session duration) is shown for reference only and is not folded into Total Assigned, since training isn&rsquo;t audit-assignment work.</p>
+<div class="story-part"><p class="section-label"><span class="n">02</span> How good were the audits?</p><p class="part-lede">Quality of what was audited: the latest audited day, then score bands by audit type and by doctor type, and the cancellation review outcome.</p></div>
+<div class="row2">
+<div class="panel">
+      <h2>Latest Audited Day Snapshot</h2>
+      <p class="desc" style="margin-bottom:16px" id="snapshotNote">Note : Please find the Audited Data Dated : &mdash;</p>
+      <div class="kpi-row" id="kpiRow" style="margin-bottom:18px"></div>
+      <p class="section-label" style="margin-bottom:16px;font-size:10px">Auto&#8209;scored volume by audit type</p>
+      <div class="stage-row" id="stageRow"></div>
+    </div>
+<div class="panel">
+      <h2>Project Wise Audit report</h2>
+      <p class="desc">Score&#8209;band distribution by audit type, latest audited day.</p>
       <div class="tbl-wrap">
         <table>
-          <thead><tr><th>Auditor</th><th class="num">PDS</th><th class="num">PDS&ndash; Mounjaro</th><th class="num">PDS Cancellation</th><th class="num">Non Pharma</th><th class="num">WLP Non Pharma</th><th class="num">Patient Tickets</th><th class="num">CSAT Audits</th><th class="num">Total Assigned</th><th class="num">Working Days</th><th class="num">Avg Audits/Day</th><th class="num">Training Time</th></tr></thead>
-          <tbody id="auditorTableBody"></tbody>
+          <thead><tr><th>Row Labels</th><th class="num">&lt;90%</th><th class="num">90&ndash;94%</th><th class="num">95&ndash;100%</th><th class="num">Zero(0)</th><th class="num">Grand Total</th></tr></thead>
+          <tbody id="scoreBody"></tbody>
         </table>
       </div>
     </div>
-    <div class="panel">
-      <h2>Auditor working time</h2>
-      <p class="desc" id="cancelTimeDesc">Sum of (Audit End Time &minus; Audit Start Time) per auditor, selected range &divide; Working Days. Hours/minutes, not audit count. Combines PDS + PDS WLP (Mounjaro) + PDS Cancellation + Non Pharma + GLP + Patient Tickets + Mubaraka consults + CSAT audits &mdash; every source that logs start/end time &mdash; plus logged Training session duration. "Training Days" counts training days even when no duration was logged.</p>
+</div>
+<div class="row2">
+<div class="panel">
+      <h2>Doctor Type Wise Audit report</h2>
+      <p class="desc" id="scoreDtDesc">Score&#8209;band distribution by doctor type, selected range.</p>
       <div class="tbl-wrap">
         <table>
-          <thead><tr><th>Auditor</th><th class="num">Reviews</th><th class="num">Training Days</th><th class="num">Total Time</th><th class="num">Working Days</th><th class="num">Avg/Day</th></tr></thead>
-          <tbody id="cancelTimeBody"></tbody>
+          <thead><tr><th>Doctor Type</th><th class="num">&lt;90%</th><th class="num">90&ndash;94%</th><th class="num">95&ndash;100%</th><th class="num">Zero(0)</th><th class="num">Grand Total</th></tr></thead>
+          <tbody id="scoreDtBody"></tbody>
         </table>
       </div>
     </div>
-  </div>
-  <div class="panel">
+<div class="panel">
     <h2>PDS Cancellation &mdash; reason mix</h2>
     <p class="desc" id="cancelDesc">Genuine-cancellation review, selected range.</p>
     <p class="desc" style="margin-bottom:6px">Click Genuine or Not genuine to see that group&rsquo;s reason breakdown below. Each pill also shows its share of all PDS Cancellation audits reviewed in this range.</p>
@@ -412,46 +441,9 @@
   </div>
 </div>
 
-<div class="panel" style="margin-bottom:30px" id="projectTimePanel">
-  <h2>Project&#8209;wise Time Spent &mdash; by auditor</h2>
-  <p class="desc" id="projectTimeDesc">Same combined Audit Start/End Time sources as Auditor working time above, broken out per project instead of summed into one figure.</p>
-  <div class="tbl-wrap">
-    <table>
-      <thead><tr><th>Auditor</th><th class="num">PDS</th><th class="num">PDS&ndash; Mounjaro</th><th class="num">PDS Cancellation</th><th class="num">Non Pharma</th><th class="num">WLP Non Pharma</th><th class="num">Patient Tickets</th><th class="num">CSAT Audits</th><th class="num" title="Dt. Mubaraka&rsquo;s consult calls (Ms. Mubaraka Consults Tracker)">Consults</th><th class="num">Training</th><th class="num">Total</th></tr></thead>
-      <tbody id="projectTimeBody"></tbody>
-    </table>
-  </div>
-</div>
-
-<div class="panel" style="margin-bottom:30px" id="dailyTimePanel">
-  <h2>Daily Working Time &mdash; by auditor &amp; date</h2>
-  <p class="desc" id="dailyTimeDesc">Exactly how many hours/minutes each auditor spent, day by day, in the selected range (from Audit Start/End Time) &mdash; PDS + PDS WLP (Mounjaro) + PDS Cancellation + Non Pharma + GLP + Patient Tickets + Mubaraka consults + CSAT audits, plus logged Training session duration, combined. Sorted newest date first.</p>
-  <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
-    <span class="fb-lbl" style="font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)">Auditor</span>
-    <select id="dailyTimeAuditorFilter" style="font-family:var(--font-mono);font-size:11.5px;border:1px solid var(--line-strong);border-radius:6px;padding:4px 7px;background:var(--surface);color:var(--ink)">
-      <option value="all">All auditors</option>
-    </select>
-  </div>
-  <div class="tbl-wrap" style="max-height:420px;overflow-y:auto">
-    <table>
-      <thead><tr><th>Date</th><th>Auditor</th><th class="num">Reviews</th><th class="num">Start Time</th><th class="num">End Time</th><th class="num">Span (hrs)</th><th class="num">Time Spent</th></tr></thead>
-      <tbody id="dailyTimeBody"></tbody>
-    </table>
-  </div>
-</div>
-
-<main>
-  <div class="col">
-
-    <div class="panel">
-      <p class="section-label" style="margin-bottom:4px"><span class="n">04</span> Latest Audited Day Snapshot</p>
-      <p class="desc" style="margin-bottom:16px" id="snapshotNote">Note : Please find the Audited Data Dated : &mdash;</p>
-      <div class="kpi-row" id="kpiRow" style="margin-bottom:18px"></div>
-      <p class="section-label" style="margin-bottom:16px;font-size:10px">Auto&#8209;scored volume by audit type</p>
-      <div class="stage-row" id="stageRow"></div>
-    </div>
-
-    <div class="panel">
+<div class="story-part"><p class="section-label"><span class="n">03</span> Which doctors need action?</p><p class="part-lede">Every audited doctor with volume and score, then the same doctors split into who needs coaching and who can take more consults, and where audits are reaching across the network.</p></div>
+<div class="rowfull">
+<div class="panel">
       <h2>Doctor&#8209;wise Audit Summary</h2>
       <p class="desc" id="doctorWiseDesc">Every audited doctor, selected range &mdash; across PDS, PDS&ndash;Mounjaro, Non Pharma and WLP&ndash;Non Pharma combined (PDS Cancellation rows don&rsquo;t carry a doctor name, same as Doctor coverage below). Orders is that doctor&rsquo;s Completed consults in the same range (D&minus;1), from the Total_Consults &ldquo;Extract 1&rdquo; tab; Fulfillment % = Completed &divide; Total consults (Completed + Cancelled + Pending); Audit % = Audits Completed &divide; Orders. Click any column heading to sort by it.</p>
       <div style="display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:14px">
@@ -486,9 +478,9 @@
         </table>
       </div>
     </div>
-
-
-    <div class="panel" id="docAllocPanel">
+</div>
+<div class="rowfull">
+<div class="panel" id="docAllocPanel">
       <h2>Doctor Allocation &mdash; Problem Doctors vs Good Doctors with Spare Capacity</h2>
       <p class="desc">Each audited doctor placed on two axes: <b>consult volume</b> (Orders = Completed consults, D&minus;1 window) and <b>quality</b> (average audit score). Uses the same range and Auditor / Doctor-type filters as the Doctor-wise table above; the <b>Project type</b> filter here picks the project for both the score and the orders (orders are split by project type from Extract 1). <b>Potential problem</b> = high consults with a low score (or any critical error); <b>Give more consults</b> = high score but low consults. Use the right-hand list to move consults away from the left-hand list.</p>
       <div class="da-ctl">
@@ -514,8 +506,84 @@
       </div>
       <p class="desc" id="daNote" style="margin:12px 0 0"></p>
     </div>
+</div>
+<div class="row2">
+<div class="panel">
+      <h2>Doctor coverage by network</h2>
+      <p class="desc" id="doctorDesc">Doctors audited this period.</p>
+      <div id="doctorCoverage"></div>
+    </div>
+<div class="panel">
+      <h2>Auditor Quality Score &mdash; leaderboard</h2>
+      <p class="desc" id="leaderboardDesc">Manually reviewed audits this period, across GLP / PDS Audit / Non Pharma / WLP.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Auditor</th><th class="num">Audits</th><th>Weighted score</th></tr></thead>
+          <tbody id="leaderboardBody"></tbody>
+        </table>
+      </div>
+    </div>
+</div>
 
-    <div class="panel">
+<div class="story-part"><p class="section-label"><span class="n">04</span> Who did the audit work?</p><p class="part-lede">Auditor allocation, time spent and quality, from the totals down to each day.</p></div>
+<div class="rowfull">
+<div class="panel">
+      <h2>Auditor&#8209;wise Allocation Summary</h2>
+      <p class="desc" style="margin-bottom:14px">"Working Days" = dates the auditor was assigned &ge;1 audit, ticket, or CSAT review. "Avg Audits/Day" = Total Assigned &divide; Working Days &mdash; i.e. <b>count</b> per working day, not time. Days off aren&rsquo;t averaged in. Patient Tickets (escalation ticket audits) and CSAT Audits (negative-review appointment audits) are now included as their own columns, folded into Total Assigned. Training Time (from logged session duration) is shown for reference only and is not folded into Total Assigned, since training isn&rsquo;t audit-assignment work.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Auditor</th><th class="num">PDS</th><th class="num">PDS&ndash; Mounjaro</th><th class="num">PDS Cancellation</th><th class="num">Non Pharma</th><th class="num">WLP Non Pharma</th><th class="num">Patient Tickets</th><th class="num">CSAT Audits</th><th class="num">Total Assigned</th><th class="num">Working Days</th><th class="num">Avg Audits/Day</th><th class="num">Training Time</th></tr></thead>
+          <tbody id="auditorTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+</div>
+<div class="rowfull">
+<div class="panel">
+      <h2>Auditor working time</h2>
+      <p class="desc" id="cancelTimeDesc">Sum of (Audit End Time &minus; Audit Start Time) per auditor, selected range &divide; Working Days. Hours/minutes, not audit count. Combines PDS + PDS WLP (Mounjaro) + PDS Cancellation + Non Pharma + GLP + Patient Tickets + Mubaraka consults + CSAT audits &mdash; every source that logs start/end time &mdash; plus logged Training session duration. "Training Days" counts training days even when no duration was logged.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Auditor</th><th class="num">Reviews</th><th class="num">Training Days</th><th class="num">Total Time</th><th class="num">Working Days</th><th class="num">Avg/Day</th></tr></thead>
+          <tbody id="cancelTimeBody"></tbody>
+        </table>
+      </div>
+    </div>
+</div>
+<div class="rowfull">
+<div class="panel" style="margin-bottom:30px" id="projectTimePanel">
+  <h2>Project&#8209;wise Time Spent &mdash; by auditor</h2>
+  <p class="desc" id="projectTimeDesc">Same combined Audit Start/End Time sources as Auditor working time above, broken out per project instead of summed into one figure.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Auditor</th><th class="num">PDS</th><th class="num">PDS&ndash; Mounjaro</th><th class="num">PDS Cancellation</th><th class="num">Non Pharma</th><th class="num">WLP Non Pharma</th><th class="num">Patient Tickets</th><th class="num">CSAT Audits</th><th class="num" title="Dt. Mubaraka&rsquo;s consult calls (Ms. Mubaraka Consults Tracker)">Consults</th><th class="num">Training</th><th class="num">Total</th></tr></thead>
+      <tbody id="projectTimeBody"></tbody>
+    </table>
+  </div>
+</div>
+</div>
+<div class="rowfull">
+<div class="panel" style="margin-bottom:30px" id="dailyTimePanel">
+  <h2>Daily Working Time &mdash; by auditor &amp; date</h2>
+  <p class="desc" id="dailyTimeDesc">Exactly how many hours/minutes each auditor spent, day by day, in the selected range (from Audit Start/End Time) &mdash; PDS + PDS WLP (Mounjaro) + PDS Cancellation + Non Pharma + GLP + Patient Tickets + Mubaraka consults + CSAT audits, plus logged Training session duration, combined. Sorted newest date first.</p>
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+    <span class="fb-lbl" style="font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)">Auditor</span>
+    <select id="dailyTimeAuditorFilter" style="font-family:var(--font-mono);font-size:11.5px;border:1px solid var(--line-strong);border-radius:6px;padding:4px 7px;background:var(--surface);color:var(--ink)">
+      <option value="all">All auditors</option>
+    </select>
+  </div>
+  <div class="tbl-wrap" style="max-height:420px;overflow-y:auto">
+    <table>
+      <thead><tr><th>Date</th><th>Auditor</th><th class="num">Reviews</th><th class="num">Start Time</th><th class="num">End Time</th><th class="num">Span (hrs)</th><th class="num">Time Spent</th></tr></thead>
+      <tbody id="dailyTimeBody"></tbody>
+    </table>
+  </div>
+</div>
+</div>
+
+<div class="story-part"><p class="section-label"><span class="n">05</span> Reference</p><p class="part-lede">The rubric behind the zero-score (critical error) flags used above.</p></div>
+<div class="rowfull">
+<div class="panel">
       <h2>Critical-error definitions</h2>
       <p class="desc">Reference rubric behind the zero-score flags above &mdash; Pharma consults vs. DC 2.0 (video) clinics. Static reference &mdash; changes rarely.</p>
       <div class="tax-cols">
@@ -553,52 +621,8 @@
         </div>
       </div>
     </div>
+</div>
 
-  </div>
-
-  <div class="col">
-
-    <div class="panel">
-      <h2>Auditor Quality Score &mdash; leaderboard</h2>
-      <p class="desc" id="leaderboardDesc">Manually reviewed audits this period, across GLP / PDS Audit / Non Pharma / WLP.</p>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Auditor</th><th class="num">Audits</th><th>Weighted score</th></tr></thead>
-          <tbody id="leaderboardBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>Doctor coverage by network</h2>
-      <p class="desc" id="doctorDesc">Doctors audited this period.</p>
-      <div id="doctorCoverage"></div>
-    </div>
-
-    <div class="panel">
-      <h2>Project Wise Audit report</h2>
-      <p class="desc">Score&#8209;band distribution by audit type, latest audited day.</p>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Row Labels</th><th class="num">&lt;90%</th><th class="num">90&ndash;94%</th><th class="num">95&ndash;100%</th><th class="num">Zero(0)</th><th class="num">Grand Total</th></tr></thead>
-          <tbody id="scoreBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>Doctor Type Wise Audit report</h2>
-      <p class="desc" id="scoreDtDesc">Score&#8209;band distribution by doctor type, selected range.</p>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Doctor Type</th><th class="num">&lt;90%</th><th class="num">90&ndash;94%</th><th class="num">95&ndash;100%</th><th class="num">Zero(0)</th><th class="num">Grand Total</th></tr></thead>
-          <tbody id="scoreDtBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-  </div>
-</main>
 
 <footer>
   <span>Sources: <code>Merge Overall Sheet</code> (per-audit log, all types &mdash; live, date&#8209;filterable) &middot; <code>PDS Cancellations &ndash; Audit Sheet_updated</code> (reason mix &amp; working time &mdash; live) &middot; both native Google Sheets, fetched directly from Google on every page load and every 10 minutes after, straight from your browser &mdash; no Claude involved once this page is open, works on any web host. Score leaderboard, doctor coverage &amp; CS ticket panels below are a periodic snapshot, not yet live. Past data: archived audit sheets listed in the <a href="https://docs.google.com/spreadsheets/d/1ZCXND9OMYLO268W3SuuX7M4BqZag4m3zYzc7PnjnHhI/edit#gid=0" target="_blank" rel="noopener">past data index sheet</a> fill in dates the live tabs no longer hold (PDS / Non Pharma from 25 Jun 2026, Mounjaro from 1 Jun 2026, WLP from 11 Feb 2026, PDS cancellations from 11 Oct 2025).</span>
