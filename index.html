@@ -280,12 +280,36 @@
     });
     h += '</div>';
     /* month by month */
-    var months = CC.periods(DATA), rowsH = months.map(function(m){ var r = CC.compute(DATA, m.start, m.end);
+    var months = CC.periods(DATA), MR = months.map(function(m){ return CC.compute(DATA, m.start, m.end); }), rowsH = months.map(function(m, mi){ var r = MR[mi];
       function cell(v, rg){ return '<td class="num tnum"><span class="rag '+rg+'" style="font-size:11px">'+f1(v)+'</span></td>'; }
       return '<tr><td>'+esc(m.short)+(m.partial?' <span style="color:var(--ink-soft)">(MTD)</span>':'')+(r.audit.incomplete?' *':'')+'</td>'+cell(r.overall, r.rag)+BU_ORDER.map(function(k){ return cell(r.bu[k].score, r.bu[k].rag); }).join("")+'</tr>'; }).join("");
     h += '<div class="panel" style="margin-top:14px"><h3 style="margin:0 0 8px;font-size:13px">Month by month</h3><div class="tbl-wrap"><table><thead><tr><th>Month</th><th class="num">Overall</th><th class="num">Pharmacy</th><th class="num">Consult</th><th class="num">Diagnostics</th></tr></thead><tbody>'+rowsH+'</tbody></table></div>'+
       '<div class="legend" style="margin-top:8px"><span>Each line: 100 &minus; 6 &times; critical-error % &minus; 4 &times; High per 1,000 orders &minus; 2 &times; Medium per 1,000 orders &minus; 1 &times; other audit misses, using only that line&rsquo;s audits and tickets. Diagnostics has no audits, so only its tickets count. * = audit data incomplete that month.</span></div></div>';
+    h += impactTable(months, MR);
     return h;
+  }
+
+  /* Month by month, inside each business line: points lost to critical errors, other audit misses and tickets,
+     with the change against the month before (green = fewer points lost = the line improved there) */
+  function impactTable(months, MR){
+    var COLS = {pharma:["critical","others","tickets"], consult:["critical","others","tickets"], diagnostics:["tickets"]};
+    var CN = {critical:"Critical errors", others:"Audit misses", tickets:"Tickets"};
+    function val(r, k, c){ var d = r.bu[k].ded; if(c==="tickets"){ var hp=d.high.pts, mp=d.medium.pts; return (hp==null && mp==null) ? null : (hp||0)+(mp||0); } return d[c].pts; }
+    function cell(r, pr, k, c){
+      var v = val(r,k,c); if(v==null) return '<td class="num tnum" style="color:var(--ink-soft)">&mdash;</td>';
+      var pv = pr ? val(pr,k,c) : null, auditCol = c!=="tickets";
+      var cmp = (pv!=null && (!auditCol || (!r.audit.incomplete && !pr.audit.incomplete))) ? '<div style="font-size:11px;margin-top:2px">'+delta(v,pv,1,false)+'</div>' : '';
+      var tip = c==="tickets" ? ' title="High '+f1(r.bu[k].ded.high.pts)+' + Medium '+f1(r.bu[k].ded.medium.pts)+' points"' : '';
+      return '<td class="num tnum"'+tip+'>&minus;'+f1(v)+cmp+'</td>';
+    }
+    var head1 = '<tr><th rowspan="2">Month</th>'+BU_ORDER.map(function(k){ return '<th class="num" colspan="'+COLS[k].length+'" style="text-align:center;border-bottom:1px solid var(--line)">'+esc(CC.BUS.filter(function(b){ return b.key===k; })[0].label)+'</th>'; }).join("")+'</tr>';
+    var head2 = '<tr>'+BU_ORDER.map(function(k){ return COLS[k].map(function(c){ return '<th class="num">'+CN[c]+'</th>'; }).join(""); }).join("")+'</tr>';
+    var body = months.map(function(m, i){ var r = MR[i], pr = i ? MR[i-1] : null;
+      return '<tr><td>'+esc(m.short)+(m.partial?' <span style="color:var(--ink-soft)">(MTD)</span>':'')+(r.audit.incomplete?' *':'')+'</td>'+
+        BU_ORDER.map(function(k){ return COLS[k].map(function(c){ return cell(r, pr, k, c); }).join(""); }).join("")+'</tr>'; }).join("");
+    return '<div class="panel" style="margin-top:14px"><h3 style="margin:0 0 8px;font-size:13px">Month by month &middot; what moved each line&rsquo;s score (points lost)</h3><div class="tbl-wrap"><table><thead>'+head1+head2+'</thead><tbody>'+body+'</tbody></table></div>'+
+      '<div class="legend" style="margin-top:8px"><span>Points each line loses to: critical errors (zero-score audits % &times; 6), audit misses (points missed in audits that scored above zero &times; 1) and tickets (High per 1,000 orders &times; 4 + Medium per 1,000 orders &times; 2; hover for the split). '+
+      'The arrow is the change against the month before: green &#9660; = fewer points lost (improved), red &#9650; = more points lost. A partial (MTD) month is compared with the full month before it. Diagnostics has no audits, so only tickets count. * = audit data incomplete that month.</span></div></div>';
   }
 
   function keyPoints(R,P,pv){
