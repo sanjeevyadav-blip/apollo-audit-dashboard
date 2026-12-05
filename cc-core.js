@@ -353,6 +353,9 @@
     out.push(mk("mtd","MTD",monthLabel(ym)+" (MTD)",ym+"-01",T,{key:ym, partial:true}));
     out.push(mk("m1",monthLabel(m1),monthLabel(m1),m1+"-01",monthEnd(m1),{key:m1, short:monthLabel(m1)}));
     out.push(mk("m2",monthLabel(m2),monthLabel(m2),m2+"-01",monthEnd(m2),{key:m2, short:monthLabel(m2)}));
+    var m3=prevMonth(m2), m4=prevMonth(m3);
+    out.push(mk("m3",monthLabel(m3),monthLabel(m3),m3+"-01",monthEnd(m3),{key:m3, short:monthLabel(m3)}));
+    out.push(mk("m4",monthLabel(m4),monthLabel(m4),m4+"-01",monthEnd(m4),{key:m4, short:monthLabel(m4)}));
     out.push(mk("30d","Last 30 Days","Last 30 days",addDaysIso(thr,-29),thr));
     out.push(mk("all","All Time","All time",first,thr));
     out.forEach(function(o){ if(o.key && o.start!==o.key+"-01"){ delete o.key; } });   /* month cut at the data start: compare by days */
@@ -370,7 +373,17 @@
     return out;
   }
   /* comparison window: the previous full month, or for an MTD window the same days last month (LMTD) */
-  function previousOf(p){
+  /* "Compare with": any chosen month instead of the previous period (kept in this browser, shared by all pages) */
+  var CMP_LS="apollo_cmp_month";
+  function getCompare(){ try{ var v=localStorage.getItem(CMP_LS)||""; return /^\d{4}-\d{2}$/.test(v) && v>=CFG.FIRST_MONTH ? v : ""; }catch(e){ return ""; } }
+  function setCompare(ym){ try{ if(ym) localStorage.setItem(CMP_LS, ym); else localStorage.removeItem(CMP_LS); }catch(e){} }
+  /* <option> list for a "Compare with" select: previous period + every month that has data */
+  function compareOptions(D){ var cur=getCompare(), o='<option value="">Previous period</option>', last=D&&D.through?D.through.slice(0,7):null; if(!last) return o;
+    for(var ym=last; ym>=CFG.FIRST_MONTH; ym=prevMonth(ym)) o+='<option value="'+ym+'"'+(ym===cur?' selected':'')+'>'+monthLabel(ym)+(ym===last && monthEnd(ym)>D.through?' (MTD)':'')+'</option>';
+    return o; }
+  function previousOf(p, auto){   /* auto = always the period just before (month-on-month tables) */
+    var cm=auto ? "" : getCompare();
+    if(cm && !(p.start>=cm+"-01" && p.end<=monthEnd(cm))) return {key:cm, start:cm+"-01", end:monthEnd(cm), label:monthLabel(cm), chosen:true};
     var pm=prevMonth(p.start.slice(0,7)), pmEnd=monthEnd(pm);
     if(!p.key){ var days=Math.round((new Date(p.end+"T00:00:00Z")-new Date(p.start+"T00:00:00Z"))/86400000)+1, pe=addDaysIso(p.start,-1); return {start:addDaysIso(pe,-(days-1)), end:pe, label:days===1?"previous day":"previous "+days+" days"}; }
     var e = p.partial ? pm+"-"+p.end.slice(8,10) : pmEnd; if(e>pmEnd) e=pmEnd;
@@ -496,6 +509,6 @@
     return out;
   }
 
-  root.CC = { CFG:CFG, BUS:BUS, HIGH:HIGH, HIGH_LABELS:HIGH_LABELS, PROJECTS:PROJECTS, BU_AUDITS:BU_AUDITS, load:load, periods:periods, quickRanges:quickRanges, previousOf:previousOf, ticketEndFor:ticketEndFor, compute:compute, weeks:weeks, rag:rag,
+  root.CC = { CFG:CFG, BUS:BUS, HIGH:HIGH, HIGH_LABELS:HIGH_LABELS, PROJECTS:PROJECTS, BU_AUDITS:BU_AUDITS, load:load, periods:periods, quickRanges:quickRanges, previousOf:previousOf, getCompare:getCompare, setCompare:setCompare, compareOptions:compareOptions, ticketEndFor:ticketEndFor, compute:compute, weeks:weeks, rag:rag,
     util:{ dateLabel:dateLabel, shortDate:shortDate, monthLabel:monthLabel, addDaysIso:addDaysIso, parseAnyDate:parseAnyDate } };
 })(typeof window!=="undefined" ? window : globalThis);

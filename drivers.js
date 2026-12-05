@@ -125,7 +125,7 @@
       /* 04 month on month */
       var months=c.periods, rows='';
       months.forEach(function(m,i){
-        var cur=APP.metrics(D,m.start,m.end), pv=APP.previousOf(m), prev=(pv.start>=CFG.FIRST_MONTH+"-01")?APP.metrics(D,pv.start,pv.end,APP.ticketEndFor(D,m,pv)):null;
+        var cur=APP.metrics(D,m.start,m.end), pv=APP.previousOf(m, true), prev=(pv.start>=CFG.FIRST_MONTH+"-01")?APP.metrics(D,pv.start,pv.end,APP.ticketEndFor(D,m,pv)):null;
         rows+='<tr><td><b>'+esc(m.short)+'</b>'+(m.partial?' <span style="color:var(--ink-soft)">(MTD)</span>':'')+'</td>';
         BU_ORDER.forEach(function(k){ var cb=cur.bu[k], pb=prev?prev.bu[k]:null, pe=pb?parts(cb,pb):null;
           var main=pe?KEYS.filter(function(x){ return pe[x]!=null; }).sort(function(a,b){ return Math.abs(pe[b])-Math.abs(pe[a]); })[0]:null, extra='';

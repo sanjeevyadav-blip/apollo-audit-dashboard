@@ -8,6 +8,27 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="cc.css?v=20261012">
+<style id="story">
+.st-col{display:flex;flex-direction:column} .st-col>.panel{flex:1}
+.st-hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:center}
+.st-head{font-size:16px;line-height:1.55;font-weight:500}
+.st-path{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.st-chip{display:inline-flex;flex-direction:column;align-items:center;padding:6px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font-family:var(--font-mono)}
+.st-chip small{font-size:10.5px;color:var(--ink-soft);letter-spacing:.04em;text-transform:uppercase} .st-chip b{font-size:17px}
+.st-step{font-family:var(--font-mono);font-size:12px;font-weight:700}
+.st-g{color:var(--good)} .st-b{color:var(--crit)}
+.st-ct{font-size:12.5px;font-weight:700;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap} .st-ct span{font-weight:400;color:var(--ink-soft);font-size:11.5px}
+.st-bar{display:grid;grid-template-columns:150px minmax(0,1fr) 52px;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:12.5px}
+.st-bar:first-of-type{border-top:0} .st-bl{display:flex;flex-direction:column} .st-bl small{color:var(--ink-soft);font-size:11px}
+.st-bar>b{font-family:var(--font-mono);text-align:right}
+.st-track{position:relative;height:14px;background:linear-gradient(var(--line-strong),var(--line-strong)) center/1px 100% no-repeat}
+.st-track i{position:absolute;top:2px;bottom:2px;border-radius:3px} .st-track i.pos{left:50%;background:var(--good)} .st-track i.neg{right:50%;background:var(--crit)}
+.st-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px;align-items:stretch}
+.st-card{border-top:3px solid var(--line-strong)} .st-card.st-good{border-top-color:var(--good)} .st-card.st-bad{border-top-color:var(--crit)} .st-card.st-ctx{border-top-color:var(--accent)}
+.st-card .st-ct{margin-bottom:12px} .st-t{display:block;font-size:12.5px;margin-bottom:1px}
+@media (max-width:1100px){ .st-hero{grid-template-columns:1fr} .st-grid{grid-template-columns:1fr} }
+@media (max-width:560px){ .st-bar{grid-template-columns:110px minmax(0,1fr) 46px} }
+</style>
 <style id="nav8">
 /* 8-page menu: always fits inside the screen */
 .page-toggle-wrap{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);padding:0 16px}
@@ -41,6 +62,7 @@
     <span class="lbl">Range</span>
     <div class="chips" id="periodChips"></div>
     <div class="dates"><input type="date" id="dFrom" aria-label="From"><span style="color:var(--ink-soft);font-size:11px">to</span><input type="date" id="dTo" aria-label="To"></div>
+    <div class="cmpsel"><span class="lbl">Compare with</span><select id="cmpSel" aria-label="Compare with"><option value="">Previous period</option></select></div>
     <span class="range" id="rangeLabel"></span>
   </div>
 
@@ -48,7 +70,7 @@
   <div id="content"><div class="loading">Reading the audit, ticket and order sheets…</div></div>
 
 
-  <div class="section-label"><span class="n">06</span>How to read this page &middot; what each number means and why it matters</div>
+  <div class="section-label"><span class="n">07</span>How to read this page &middot; what each number means and why it matters</div>
   <div class="howto">
     <div class="hcard"><h3><span class="no">A</span>The score (0&ndash;100)</h3>
       <p>Every period starts at <b>100</b>, which would mean no problems were found in audits or in patient tickets. Each problem found takes points away, and the more serious the problem, the more points it costs.</p>
@@ -116,7 +138,7 @@
   </footer>
 </div>
 
-<script src="cc-core.js?v=20261202b"></script>
+<script src="cc-core.js?v=20261205a"></script>
 <script>
 (function(){
   "use strict";
@@ -207,9 +229,10 @@
 
     /* ---- key points + trend ---- */
     html += '<div class="grid2" style="margin-top:0">';
-    html += '<div><div class="section-label"><span class="n">04</span>Key points for the board</div><div class="panel"><ul class="points">'+keyPoints(R,P,pv).join("")+'</ul>'+scoreStory(5)+'</div></div>';
-    html += '<div><div class="section-label"><span class="n">05</span>Score trend &middot; <span id="trendModeLbl">'+(TREND_MODE==="month"?"monthly":"weekly")+'</span></div><div class="panel"><div class="trend-toggle" style="display:flex;gap:6px;margin-bottom:10px"><button type="button" class="chip'+(TREND_MODE==="month"?" on":"")+'" data-tm="month">Monthly</button><button type="button" class="chip'+(TREND_MODE==="week"?" on":"")+'" data-tm="week">Weekly</button></div><div id="trendBox">'+trendChart()+'</div></div></div>';
+    html += '<div class="st-col"><div class="section-label"><span class="n">04</span>Key points for the board</div><div class="panel"><ul class="points">'+keyPoints(R,P,pv).join("")+'</ul></div></div>';
+    html += '<div class="st-col"><div class="section-label"><span class="n">05</span>Score trend &middot; <span id="trendModeLbl">'+(TREND_MODE==="month"?"monthly":"weekly")+'</span></div><div class="panel"><div class="trend-toggle" style="display:flex;gap:6px;margin-bottom:10px"><button type="button" class="chip'+(TREND_MODE==="month"?" on":"")+'" data-tm="month">Monthly</button><button type="button" class="chip'+(TREND_MODE==="week"?" on":"")+'" data-tm="week">Weekly</button></div><div id="trendBox">'+trendChart()+'</div></div></div>';
     html += '</div>';
+    html += storySection(7);
 
     document.getElementById("content").innerHTML = html;
     wireChart();
@@ -329,112 +352,121 @@
       out.push('<li class="crit"><span class="ic">3</span><span>Top High-severity ticket: <b>'+esc(top.cat)+'</b> ('+esc(top.bu)+'), <b>'+fi(top.n)+'</b> tickets, '+f1(top.n/T.high*100,0)+'% of all High tickets'+(worst?'. <b>'+esc(worst.label)+'</b> loses the most points from tickets (&minus;'+f1(worst.ptsLost)+').':'.')+'</span></li>');
     }
     out.push('<li class="'+(A.zero?'crit':'')+'"><span class="ic">4</span><span><b>'+fi(A.zero)+'</b> critical errors in <b>'+fi(A.scored)+'</b> audits ('+f1(D.critical.rate,2)+'%); audit coverage <b>'+f1(A.coverage,2)+'%</b> of consults against the '+CC.CFG.COVERAGE_TARGET_LOW+'&ndash;'+CC.CFG.COVERAGE_TARGET_HIGH+'% target.</span></li>');
+    /* 5. business lines: weakest and strongest, and what costs the weakest line most */
+    var LN = {critical:"critical errors", others:"audit misses", tickets:"tickets"};
+    var bl = BU_ORDER.map(function(k){ var b=R.bu[k], d=b.ded, pb=P?P.bu[k]:null;
+      var parts=[["critical",d.critical.pts],["others",d.others.pts],["tickets",(d.high.pts||0)+(d.medium.pts||0)]].filter(function(x){ return x[1]!=null; }).sort(function(x,y){ return y[1]-x[1]; });
+      return {b:b, pb:pb, top:parts[0]}; }).filter(function(x){ return x.b.score!=null; }).sort(function(x,y){ return x.b.score-y.b.score; });
+    if(bl.length){ var lw=bl[0], hi=bl[bl.length-1];
+      function bch(x){ return (x.pb && x.pb.score!=null && cmpOk) ? ' ('+(x.b.score>=x.pb.score?'+':'&minus;')+f1(Math.abs(x.b.score-x.pb.score))+')' : ''; }
+      out.push('<li class="'+(lw.b.rag==="red"?'crit':'warn')+'"><span class="ic">5</span><span>Weakest business line: <b>'+esc(lw.b.label)+' '+f1(lw.b.score)+'</b>'+bch(lw)+', losing most to '+LN[lw.top[0]]+' (&minus;'+f1(lw.top[1])+'). Strongest: <b>'+esc(hi.b.label)+' '+f1(hi.b.score)+'</b>'+bch(hi)+'.</span></li>'); }
+    /* 6. where the next points are */
+    var nx = ["critical","high","medium","others"].filter(function(k){ return D[k].pts!=null; }).sort(function(a,b){ return D[b].pts-D[a].pts; });
+    if(nx.length) out.push('<li class=""><span class="ic">6</span><span>Where the next points are: halving '+NAMES[nx[0]]+' would add about <b>'+f1(D[nx[0]].pts/2)+'</b> points; halving '+NAMES[nx[1]]+' about <b>'+f1(D[nx[1]].pts/2)+'</b>. Together that takes the score to about <b>'+f1(Math.min(100,R.overall+D[nx[0]].pts/2+D[nx[1]].pts/2))+'</b>.</span></li>');
     return out;
   }
 
-  /* How the score moved over the last full months (e.g. Aug -> Nov): which parameter changed and why.
-     Built from the same compute() as the score, month by month; numbering continues after the key points. */
-  function scoreStory(startNo){
+  /* ---- 06 The story: how the score moved over the last full months (e.g. Aug -> Nov) ----
+     Built from the same compute() as the score, month by month. Numbering continues after the board points. */
+  function storySection(startNo){
     var months = CC.periods(DATA).filter(function(m){ return !m.partial; }).map(function(m){ return {m:m, r:CC.compute(DATA, m.start, m.end)}; })
       .filter(function(x){ return x.r.overall!=null && !x.r.audit.incomplete; });
     months = months.slice(-4);
     if(months.length < 2) return '';
     var F = months[0], L = months[months.length-1], fr = F.r, lr = L.r;
-    var fm = F.m.short.replace(/ 20\d\d$/,""), lm = L.m.short;
-    var no = startNo, out = [];
+    function mon(x){ return x.m.short.replace(/ 20\d\d$/,""); }
+    var fm = mon(F), lm = L.m.short;
     function sg(n,d){ return (n>0?'+':(n<0?'&minus;':''))+f1(Math.abs(n),d==null?1:d); }
-    function pct(a,b){ return b ? (a/b*100) : null; }
-    function li(cls, html){ out.push('<li class="'+cls+'"><span class="ic">'+(no++)+'</span><span>'+html+'</span></li>'); }
     var KEYS = ["critical","high","medium","others"];
-    var NM = {critical:"Critical errors", high:"High tickets", medium:"Medium tickets", others:"Other audit misses"};
+    var NM = {critical:"Critical errors", high:"High tickets", medium:"Medium tickets", others:"Audit misses"};
     function gain(k, a, b){ return (a.deductions[k].pts||0) - (b.deductions[k].pts||0); }   /* score points won back between a and b */
     function line(r, key){ return r.tickets.lines.filter(function(b){ return b.key===key; })[0] || {}; }
     function proj(r, t){ return r.audit.projects.filter(function(x){ return x.type===t; })[0] || {}; }
+    var good = [], bad = [], ctx = [];
+    function add(list, cls, title, html){ list.push({cls:cls, title:title, html:html}); }
 
-    /* 1. the path */
+    /* headline numbers */
     var net = lr.overall - fr.overall;
-    li(net>=0?'':'warn', 'Score path: '+months.map(function(x){ return esc(x.m.short.replace(/ 20\d\d$/,""))+' <b>'+f1(x.r.overall)+'</b>'; }).join(' &rarr; ')+
-      ' &mdash; <b>'+sg(net)+'</b> points from '+esc(fm)+' to '+esc(lm)+'. Points lost to problems went from <b>'+f1(fr.deductions.total)+'</b> to <b>'+f1(lr.deductions.total)+'</b>.');
-
-    /* 2. each parameter's contribution, biggest gain first */
     var contrib = KEYS.map(function(k){ return {k:k, g:gain(k, fr, lr)}; }).sort(function(a,b){ return b.g-a.g; });
-    li('', 'What moved the score ('+esc(fm)+' &rarr; '+esc(lm)+', points lost): '+contrib.map(function(c){
-      return NM[c.k]+' '+f1(fr.deductions[c.k].pts)+' &rarr; '+f1(lr.deductions[c.k].pts)+' (<b>'+sg(c.g)+'</b> to the score)'; }).join('; ')+'.');
+    var up = contrib.filter(function(c){ return c.g>=0.05; }), down = contrib.filter(function(c){ return c.g<=-0.05; }).reverse();
+    var headline = 'The score '+(net>=0?'rose':'fell')+' <b>'+f1(Math.abs(net))+'</b> points, from <b>'+f1(fr.overall)+'</b> in '+esc(fm)+' to <b>'+f1(lr.overall)+'</b> in '+esc(lm)+
+      (up.length ? ', driven by '+up.slice(0,2).map(function(c){ return 'fewer '+NM[c.k].toLowerCase()+' (<span class="st-g">'+sg(c.g)+'</span>)'; }).join(' and ') : '')+
+      (down.length ? (up.length?', held back by ':', mainly from ')+down.slice(0,2).map(function(c){ return 'more '+NM[c.k].toLowerCase()+' (<span class="st-b">'+sg(c.g)+'</span>)'; }).join(' and ') : '')+'.';
+    var path = months.map(function(x, i){ var d = i ? x.r.overall - months[i-1].r.overall : null;
+      return (i ? '<span class="st-step '+(d>=0?'st-g':'st-b')+'">'+sg(d)+' &rarr;</span>' : '')+'<span class="st-chip"><small>'+esc(mon(x))+'</small><b>'+f1(x.r.overall)+'</b></span>'; }).join('');
+    var maxG = Math.max.apply(null, contrib.map(function(c){ return Math.abs(c.g); }).concat([0.1]));
+    var bars = contrib.map(function(c){ var w = Math.abs(c.g)/maxG*50;
+      return '<div class="st-bar"><span class="st-bl">'+NM[c.k]+'<small>'+f1(fr.deductions[c.k].pts)+' &rarr; '+f1(lr.deductions[c.k].pts)+' pts lost</small></span><span class="st-track"><i class="'+(c.g>=0?'pos':'neg')+'" style="width:'+w.toFixed(1)+'%"></i></span><b class="'+(c.g>=0?'st-g':'st-b')+'">'+sg(c.g)+'</b></div>'; }).join('');
 
-    /* 3. critical errors: why */
+    /* critical errors */
     var fa = fr.audit, la = lr.audit, cg = gain("critical", fr, lr);
     var pz = ["PDS","Non Pharma","PDS- Mounjaro","WLP - Non Pharma"].map(function(t){ var a=proj(fr,t), b=proj(lr,t); return {t:t, a:a.zero||0, b:b.zero||0}; })
       .filter(function(x){ return x.a||x.b; }).sort(function(x,y){ return Math.abs(y.a-y.b)-Math.abs(x.a-x.b); });
-    li(cg>=0?'':'crit', '<b>Critical errors</b> (zero-score audits, &times;6): <b>'+fi(fa.zero)+'</b> of '+fi(fa.scored)+' audits ('+f1(fr.deductions.critical.rate,2)+'%) in '+esc(fm)+' vs <b>'+fi(la.zero)+'</b> of '+fi(la.scored)+' ('+f1(lr.deductions.critical.rate,2)+'%) in '+esc(lm)+
-      ' &mdash; '+(cg>=0?'worth ':'costing ')+'<b>'+f1(Math.abs(cg))+'</b> points. '+pz.slice(0,2).map(function(x){ return esc(x.t)+' '+fi(x.a)+' &rarr; '+fi(x.b); }).join(', ')+'.');
+    add(cg>=0?good:bad, cg>=0?'':'crit', 'Critical errors', 'Zero-score audits <b>'+fi(fa.zero)+'</b> of '+fi(fa.scored)+' ('+f1(fr.deductions.critical.rate,2)+'%) in '+esc(fm)+' &rarr; <b>'+fi(la.zero)+'</b> of '+fi(la.scored)+' ('+f1(lr.deductions.critical.rate,2)+'%) in '+esc(lm)+
+      ', '+(cg>=0?'worth':'costing')+' <b>'+f1(Math.abs(cg))+'</b> points (&times;6 weight). '+pz.slice(0,2).map(function(x){ return esc(x.t)+' '+fi(x.a)+' &rarr; '+fi(x.b); }).join(', ')+'.');
 
-    /* 4. biggest single-month step and what drove it */
-    var steps = []; for(var i=1;i<months.length;i++){ var a=months[i-1], b=months[i]; var d=b.r.overall-a.r.overall;
-      var drv = KEYS.map(function(k){ return {k:k, g:gain(k, a.r, b.r)}; }).sort(function(x,y){ return Math.abs(y.g)-Math.abs(x.g); })[0];
-      steps.push({a:a, b:b, d:d, drv:drv}); }
+    /* month-to-month steps */
+    var steps = []; for(var i=1;i<months.length;i++){ var sa=months[i-1], sb=months[i]; var dd=sb.r.overall-sa.r.overall;
+      var drv = KEYS.map(function(k){ return {k:k, g:gain(k, sa.r, sb.r)}; }).sort(function(x,y){ return Math.abs(y.g)-Math.abs(x.g); })[0];
+      steps.push({a:sa, b:sb, d:dd, drv:drv}); }
     var big = steps.slice().sort(function(x,y){ return Math.abs(y.d)-Math.abs(x.d); })[0];
-    li(big.d>=0?'':'warn', 'Biggest one-month move: <b>'+esc(big.a.m.short.replace(/ 20\d\d$/,""))+' &rarr; '+esc(big.b.m.short.replace(/ 20\d\d$/,""))+' '+sg(big.d)+'</b>, mostly from '+NM[big.drv.k].toLowerCase()+' ('+sg(big.drv.g)+' points'+
+    add(big.d>=0?good:bad, big.d>=0?'':'warn', 'Biggest one-month move', '<b>'+esc(mon(big.a))+' &rarr; '+esc(mon(big.b))+' '+sg(big.d)+'</b>, mostly from '+NM[big.drv.k].toLowerCase()+' ('+sg(big.drv.g)+' points'+
       (big.drv.k==="critical" ? '; zero-score audits '+fi(big.a.r.audit.zero)+' &rarr; '+fi(big.b.r.audit.zero) : '')+').');
-
-    /* 5. latest month vs the one before */
     var last = steps[steps.length-1];
     if(last !== big){
       var lc = KEYS.map(function(k){ return {k:k, g:gain(k, last.a.r, last.b.r)}; }).filter(function(c){ return Math.abs(c.g)>=0.05; }).sort(function(x,y){ return x.g-y.g; });
-      li(last.d>=0?'':'warn', 'Latest month: <b>'+esc(last.a.m.short.replace(/ 20\d\d$/,""))+' &rarr; '+esc(last.b.m.short.replace(/ 20\d\d$/,""))+' '+sg(last.d)+'</b> &mdash; '+
-        lc.map(function(c){ return NM[c.k].toLowerCase()+' '+sg(c.g); }).join(', ')+'.');
+      add(last.d>=0?good:bad, last.d>=0?'':'warn', 'Latest month', '<b>'+esc(mon(last.a))+' &rarr; '+esc(mon(last.b))+' '+sg(last.d)+'</b>: '+lc.map(function(c){ return NM[c.k].toLowerCase()+' '+sg(c.g); }).join(', ')+'.');
     }
 
-    /* 6-7. ticket parameters: which business line drove the per-1,000 rate */
+    /* ticket parameters: which business line drove the per-1,000 rate */
     function ticketPoint(k, rateKey, cntKey, w){
       var g = gain(k, fr, lr);
       var ls = lr.tickets.lines.map(function(b){ var a=line(fr,b.key); return {lbl:b.label, a:a[rateKey], b:b[rateKey], na:a[cntKey]||0, nb:b[cntKey]||0, oa:a.orders||0, ob:b.orders||0}; })
         .filter(function(x){ return x.a!=null && x.b!=null; }).sort(function(x,y){ return (y.b-y.a)-(x.b-x.a); });
       var worst = ls[0], best = ls[ls.length-1];
-      var txt = '<b>'+NM[k]+'</b> (&times;'+w+'): average '+f1(fr.deductions[k].rate,2)+' &rarr; '+f1(lr.deductions[k].rate,2)+' per 1,000 orders ('+sg(g)+' to the score). ';
+      var txt = 'Average '+f1(fr.deductions[k].rate,2)+' &rarr; '+f1(lr.deductions[k].rate,2)+' per 1,000 orders (<b>'+sg(g)+'</b> to the score, &times;'+w+'). ';
       if(worst && worst.b>worst.a) txt += esc(worst.lbl)+' rose '+f1(worst.a,2)+' &rarr; '+f1(worst.b,2)+' ('+fi(worst.na)+' &rarr; '+fi(worst.nb)+' tickets on '+fi(worst.oa)+' &rarr; '+fi(worst.ob)+' orders)';
       if(best && best!==worst && best.b<best.a) txt += (worst && worst.b>worst.a ? '; ' : '')+esc(best.lbl)+' improved '+f1(best.a,2)+' &rarr; '+f1(best.b,2);
-      li(g>=0?'':(g<-1.5?'crit':'warn'), txt+'.');
+      add(g>=0?good:bad, g>=0?'':(g<-1.5?'crit':'warn'), NM[k], txt+'.');
     }
-    ticketPoint("high", "highPer1k", "high", CC.CFG.D_HIGH);
     ticketPoint("medium", "medPer1k", "medium", CC.CFG.D_MEDIUM);
+    ticketPoint("high", "highPer1k", "high", CC.CFG.D_HIGH);
 
-    /* 8. top High-severity category */
+    /* top High-severity category */
     function topHigh(r){ var all=[]; r.tickets.lines.forEach(function(b){ b.catList.forEach(function(c){ if(c.sev==="High") all.push({bu:b.label, key:b.key, cat:c.cat, n:c.n}); }); }); return all.sort(function(a,b){ return b.n-a.n; }); }
     var th = topHigh(lr)[0];
     if(th){ var thf = topHigh(fr).filter(function(x){ return x.cat===th.cat && x.key===th.key; })[0] || {n:0};
-      var lo = line(lr, th.key).orders, fo = line(fr, th.key).orders;
-      li(th.n<=thf.n?'':'warn', 'Top High ticket is still <b>'+esc(th.cat)+'</b> ('+esc(th.bu)+'): '+fi(thf.n)+' &rarr; '+fi(th.n)+' tickets'+
-        (fo&&lo ? ' ('+f1(thf.n/fo*1000,2)+' &rarr; '+f1(th.n/lo*1000,2)+' per 1,000 '+esc(th.bu)+' orders)' : '')+', '+f1(lr.tickets.high?th.n/lr.tickets.high*100:0,0)+'% of all High tickets in '+esc(lm)+'.'); }
+      var lo = line(lr, th.key).orders, fo = line(fr, th.key).orders, ra = fo ? thf.n/fo*1000 : null, rb = lo ? th.n/lo*1000 : null;
+      add((ra!=null && rb!=null && rb<=ra)?good:bad, (ra!=null && rb!=null && rb<=ra)?'':'warn', 'Top High ticket', '<b>'+esc(th.cat)+'</b> ('+esc(th.bu)+'): '+fi(thf.n)+' &rarr; '+fi(th.n)+' tickets'+
+        (ra!=null&&rb!=null ? ' ('+f1(ra,2)+' &rarr; '+f1(rb,2)+' per 1,000 '+esc(th.bu)+' orders)' : '')+', still '+f1(lr.tickets.high?th.n/lr.tickets.high*100:0,0)+'% of all High tickets.'); }
 
-    /* 9. other audit misses: quality of the audits that passed */
+    /* audit misses */
     var og = gain("others", fr, lr);
     var pa = ["PDS","Non Pharma","PDS- Mounjaro","WLP - Non Pharma"].map(function(t){ var a=proj(fr,t), b=proj(lr,t); return {t:t, a:a.avg, b:b.avg}; })
       .filter(function(x){ return x.a!=null && x.b!=null; }).sort(function(x,y){ return Math.abs(y.b-y.a)-Math.abs(x.b-x.a); })[0];
-    li(og>=0?'':'warn', '<b>Other audit misses</b> (&times;1): audits that scored above zero averaged '+f1(fr.audit.nonZeroAvg)+'% &rarr; '+f1(lr.audit.nonZeroAvg)+'% ('+sg(og)+' to the score)'+
-      (pa ? '; '+esc(pa.t)+' average audit score '+f1(pa.a)+'% &rarr; '+f1(pa.b)+'%' : '')+'.');
+    add(og>=0?good:bad, og>=0?'':'warn', 'Audit misses', 'Audits that scored above zero averaged '+f1(fr.audit.nonZeroAvg)+'% &rarr; '+f1(lr.audit.nonZeroAvg)+'% (<b>'+sg(og)+'</b> to the score, &times;1)'+
+      (pa ? '. '+esc(pa.t)+' average audit score '+f1(pa.a)+'% &rarr; '+f1(pa.b)+'%' : '')+'.');
 
-    /* 10. order volumes: the denominator of every ticket rate */
-    var ov = lr.tickets.lines.map(function(b){ var a=line(fr,b.key).orders||0; return {lbl:b.label, a:a, b:b.orders||0, d:a?(b.orders-a)/a*100:null}; }).filter(function(x){ return x.d!=null; });
-    var fewer = ov.filter(function(x){ return x.d < -2; });
-    li(fewer.length?'warn':'', 'Order volumes '+esc(fm)+' &rarr; '+esc(lm)+': '+ov.map(function(x){ return esc(x.lbl)+' '+sg(x.d,0)+'%'; }).join(', ')+'.'+
-      (fewer.length ? ' Fewer orders push the per-1,000 ticket rates up even when ticket counts stay about the same.' : ''));
-
-    /* 11. business-line scores and each line's main driver */
-    var buTxt = BU_ORDER.map(function(k){ var a=fr.bu[k], b=lr.bu[k]; if(a.score==null||b.score==null) return null;
+    /* context: business lines, order volumes, audit coverage */
+    BU_ORDER.forEach(function(k){ var a=fr.bu[k], b=lr.bu[k]; if(a.score==null||b.score==null) return;
       var drv = KEYS.map(function(kk){ return {k:kk, g:(a.ded[kk].pts||0)-(b.ded[kk].pts||0)}; }).sort(function(x,y){ return Math.abs(y.g)-Math.abs(x.g); })[0];
-      return '<b>'+esc(b.label)+'</b> '+f1(a.score)+' &rarr; '+f1(b.score)+' ('+NM[drv.k].toLowerCase()+' '+sg(drv.g)+')'; }).filter(Boolean);
-    if(buTxt.length) li('', 'By business line: '+buTxt.join('; ')+'.');
+      add(ctx, b.score>=a.score?'':'warn', esc(b.label)+' line', 'Score <b>'+f1(a.score)+' &rarr; '+f1(b.score)+'</b> ('+sg(b.score-a.score)+'), mainly '+NM[drv.k].toLowerCase()+' ('+sg(drv.g)+').'); });
+    var ov = lr.tickets.lines.map(function(b){ var a=line(fr,b.key).orders||0; return {lbl:b.label, d:a?(b.orders-a)/a*100:null}; }).filter(function(x){ return x.d!=null; });
+    var fewer = ov.filter(function(x){ return x.d < -2; });
+    add(ctx, fewer.length?'warn':'', 'Order volumes', ov.map(function(x){ return esc(x.lbl)+' '+sg(x.d,0)+'%'; }).join(', ')+'.'+(fewer.length ? ' Fewer orders push the per-1,000 ticket rates up even when ticket counts stay about the same.' : ''));
+    add(ctx, '', 'Audit volume', fi(fa.audits)+' audits in '+esc(fm)+' &rarr; '+fi(la.audits)+' in '+esc(lm)+(la.coverage ? '; coverage '+(fa.coverage?f1(fa.coverage,2)+'% &rarr; ':'')+f1(la.coverage,2)+'% of consults (target '+CC.CFG.COVERAGE_TARGET_LOW+'&ndash;'+CC.CFG.COVERAGE_TARGET_HIGH+'%)' : '')+'.');
 
-    /* 12. audit volume and coverage */
-    li('', 'Audits done: '+fi(fa.audits)+' in '+esc(fm)+' &rarr; '+fi(la.audits)+' in '+esc(lm)+(la.coverage ? '; coverage '+(fa.coverage?f1(fa.coverage,2)+'% &rarr; ':'')+f1(la.coverage,2)+'% of consults (target '+CC.CFG.COVERAGE_TARGET_LOW+'&ndash;'+CC.CFG.COVERAGE_TARGET_HIGH+'%)' : '')+'. Coverage is not scored but sets how reliable the audit numbers are.');
-
-    /* 13. where the next points are */
-    var nxt = KEYS.slice().sort(function(a,b){ return (lr.deductions[b].pts||0)-(lr.deductions[a].pts||0); });
-    li('crit', 'Where the next points are: in '+esc(lm)+' the largest losses were '+nxt.slice(0,2).map(function(k){ return NM[k].toLowerCase()+' (&minus;'+f1(lr.deductions[k].pts)+')'; }).join(' and ')+
-      '. Halving '+NM[nxt[0]].toLowerCase()+' alone would add about '+f1((lr.deductions[nxt[0]].pts||0)/2)+' points.');
-
-    return '<div style="margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;font-weight:700">How the score moved, '+esc(fm)+' &rarr; '+esc(lm)+
-      ' <span style="font-weight:400;color:var(--ink-soft)">&middot; full months, same scoring as above</span></div><ul class="points">'+out.join("")+'</ul>';
+    var no = startNo;
+    function card(title, sub, cls, list, empty){
+      return '<div class="panel st-card '+cls+'"><div class="st-ct">'+title+'<span>'+sub+'</span></div>'+(list.length ? '<ul class="points">'+list.map(function(x){
+        return '<li class="'+x.cls+'"><span class="ic">'+(no++)+'</span><span><b class="st-t">'+x.title+'</b> '+x.html+'</span></li>'; }).join('')+'</ul>' : '<div class="empty" style="font-size:12.5px">'+empty+'</div>')+'</div>';
+    }
+    var h = '<div class="section-label"><span class="n">06</span>The story &middot; how the score moved, '+esc(fm)+' &rarr; '+esc(lm)+' <span style="margin-left:6px;font-family:var(--font-body);letter-spacing:0;text-transform:none;font-size:12px;color:var(--ink-soft)">full months, same scoring as above</span></div>';
+    h += '<div class="panel st-hero"><div><div class="st-head">'+headline+'</div><div class="st-path">'+path+'</div></div><div><div class="st-ct" style="margin-bottom:8px">What each parameter did to the score<span>'+esc(fm)+' &rarr; '+esc(lm)+'</span></div>'+bars+'</div></div>';
+    h += '<div class="st-grid">'+card('What improved', 'points won back', 'st-good', good, 'Nothing improved over this stretch.')+
+      card('What got worse', 'points given away', 'st-bad', bad, 'Nothing got worse over this stretch.')+
+      card('Context', 'lines, volumes, coverage', 'st-ctx', ctx, '')+'</div>';
+    return h;
   }
 
   /* weekly overall score, all weeks with data; weeks whose audit data is incomplete are drawn hollow + dashed */
@@ -531,6 +563,8 @@
       SEL = m || {start:dF.value, end:dT.value, label:U.dateLabel(dF.value)+" – "+U.dateLabel(dT.value)};
       render(); }
     dF.addEventListener("change", onDate); dT.addEventListener("change", onDate);
+    var cs=document.getElementById("cmpSel"); if(cs){ cs.innerHTML=CC.compareOptions(DATA); cs.classList.toggle("on", !!CC.getCompare());
+      cs.addEventListener("change", function(){ CC.setCompare(cs.value); cs.classList.toggle("on", !!cs.value); render(); }); }
     render();
   }
   CC.load(onData).then(onData).catch(function(e){

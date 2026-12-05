@@ -23,6 +23,39 @@
             resN:rs.length, resAvg:avg(rs), resMed:quant(rs,.5), resP90:quant(rs,.9), resSla: rs.length? rIn/rs.length*100 : null,
             pending:pend, aged:aged, agedPct: list.length? aged/list.length*100 : null, ages:ages, fr:fr, rs:rs};
   }
+  /* Excel of every pending ticket: a clean list + the full raw rows from the ticket sheet (read fresh on click) */
+  function csvRows(text){ var rows=[],row=[],field="",q=false; for(var i=0;i<text.length;i++){ var ch=text[i];
+      if(q){ if(ch==='"'){ if(text[i+1]==='"'){field+='"';i++;} else q=false; } else field+=ch; }
+      else { if(ch==='"') q=true; else if(ch===","){row.push(field);field="";} else if(ch==="\r"){} else if(ch==="\n"){row.push(field);rows.push(row);row=[];field="";} else field+=ch; } }
+    if(field.length||row.length){row.push(field);rows.push(row);} return rows; }
+  function rawTab(gid){ return fetch("https://docs.google.com/spreadsheets/d/"+CFG.FILE_TICKETS+"/gviz/tq?tqx=out:csv&headers=1&gid="+gid+"&_ts="+Date.now(), {cache:"no-store"})
+      .then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.text(); }).then(function(t){ if(/^\s*<(!doctype|html)/i.test(t)) throw new Error("sheet error page"); return csvRows(t); }); }
+  function downloadPending(btn){
+    var P=window.__PEND__; if(!P || !window.XLSX){ var o=btn.textContent; btn.textContent="Still loading — try again in a moment"; setTimeout(function(){ btn.textContent=o; }, 2500); return; }
+    var label=btn.textContent; btn.disabled=true; btn.textContent="Preparing Excel…";
+    var byId={}; P.list.forEach(function(x){ if(x.t.id) byId[String(x.t.id).trim()]=x; });
+    var clean=[["Ticket no","Line","Category","Sub-category","Severity","Raised on","Pending for (days)","Close target (hours)","Past target","Over target by (hours)","First reply (hours)","Status"]];
+    P.list.forEach(function(x){ var t=x.t; clean.push([t.id||"", x.line, t.cat||"", t.sub||"", t.sev, t.date, x.age, x.target, x.over>0?"Yes":"No", x.over>0?x.over:"", t.frt!=null?Math.round(t.frt*100)/100:"no reply", t.status||""]); });
+    function rawSheet(rows){ if(!rows||!rows.length) return null; var h=rows[0].map(function(x){ return String(x).trim(); }), hl=h.map(function(x){ return x.toLowerCase(); });
+      var ist=hl.indexOf("status"), iid=hl.indexOf("ticket_no"), idt=hl.indexOf("ticket_date"); if(ist<0) return null;
+      var out=[h.concat(["Pending for (days)","Severity (dashboard)","Line (dashboard)"])], body=[];
+      for(var i=1;i<rows.length;i++){ var r=rows[i]; if(!r || !/pending|open/i.test(r[ist]||"")) continue;
+        var m=iid>=0?byId[String(r[iid]||"").trim()]:null, d=idt>=0?APP.util.parseAnyDate(r[idt]):null;
+        var age=m?m.age:(d?APP.util.daysBetween(d, P.asOf):"");
+        body.push(r.concat([age, m?m.t.sev:"", m?m.line:""])); }
+      body.sort(function(a,b){ return (b[b.length-3]||0)-(a[a.length-3]||0); });
+      return out.concat(body); }
+    Promise.all([rawTab(CFG.GID_TICKETS_DATA).catch(function(){ return null; }), rawTab(CFG.GID_TICKETS_MED).catch(function(){ return null; })]).then(function(res){
+      var wb=XLSX.utils.book_new();
+      function addSheet(aoa, name, w){ var ws=XLSX.utils.aoa_to_sheet(aoa); ws["!cols"]=aoa[0].map(function(_,i){ return {wch:w&&w[i]||16}; }); ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:aoa.length-1,c:aoa[0].length-1}})}; XLSX.utils.book_append_sheet(wb, ws, name); }
+      addSheet(clean, "Pending tickets", [16,12,34,28,10,12,12,12,10,14,12,14]);
+      var r1=rawSheet(res[0]), r2=rawSheet(res[1]);
+      if(r1) addSheet(r1, "Raw - Consult & Diagnostics"); if(r2) addSheet(r2, "Raw - Medicine");
+      if(!r1||!r2) addSheet([["Note"],["One of the raw ticket tabs could not be read just now, so its raw sheet is missing. The 'Pending tickets' sheet is complete."]], "Note", [90]);
+      XLSX.writeFile(wb, "Pending tickets as of "+P.asOf+".xlsx");
+    btn.disabled=false; btn.textContent=label;
+    }).catch(function(e){ btn.disabled=false; btn.textContent="Could not build the file — try again"; setTimeout(function(){ btn.textContent=label; }, 4000); });
+  }
   function by(list, keyFn){ var o={}; list.forEach(function(t){ var k=keyFn(t); (o[k]||(o[k]=[])).push(t); }); return o; }
   function buckets(arr, edges){ var out=edges.map(function(){ return 0; }); out.push(0); arr.forEach(function(v){ for(var i=0;i<edges.length;i++){ if(v<=edges[i]){ out[i]++; return; } } out[edges.length]++; }); return out; }
   function tile(label, cur, prev, fmt, betterLow, sub, suf, noCmpTxt){
@@ -180,6 +213,22 @@
       BU.forEach(function(b){ var st=stats(gb[b.k]||[],asOf); age+='<tr><td><b>'+b.l+'</b></td>'+st.ages.map(function(v){ return '<td class="num tnum">'+fi(v)+'</td>'; }).join("")+'<td class="num tnum" style="font-weight:600">'+fi(st.pending)+'</td></tr>'; });
       h+='<div class="section-label"><span class="n">07</span>Open tickets by age &middot; as of '+U.dateLabel(asOf)+'</div><div class="panel"><div class="tbl-wrap"><table><thead><tr><th>Line</th><th class="num">&le;1 day</th><th class="num">1&ndash;3 days</th><th class="num">3&ndash;7 days</th><th class="num">7&ndash;14 days</th><th class="num">&gt;14 days</th><th class="num">Total pending</th></tr></thead><tbody>'+age+'</tbody></table></div>'+
         '<p class="desc" style="margin:10px 0 0;font-size:11.5px">Tickets raised in the selected range that are still pending, by how many days ago they were raised.</p></div>';
+
+      /* 08 longest-pending tickets (all open tickets, whatever the date range) */
+      var lab8={pharma:"Pharmacy",consult:"Consult",diagnostics:"Diagnostics"};
+      var pend=D.tickets.filter(isPend).map(function(t){ var sla=SLA[t.sev]||SLA.Medium, age=APP.util.daysBetween(t.date, asOf);
+        return {t:t, line:lab8[t.bu]||t.bu, age:age, target:sla.res, over:age*24-sla.res}; })
+        .sort(function(a,b){ return b.age-a.age || (a.t.sev===b.t.sev?0:(a.t.sev==="High"?-1:1)); });
+      window.__PEND__ = {list:pend, asOf:asOf};
+      var pastT=pend.filter(function(x){ return x.over>0; }).length, old7=pend.filter(function(x){ return x.age>7; }).length;
+      h+='<div class="section-label"><span class="n">08</span>Longest-pending tickets &middot; top 20 as of '+U.dateLabel(asOf)+'</div><div class="panel">'+
+        '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><span class="lbl" style="font-size:11px;color:var(--ink-soft)">LINE</span>'+
+        '<button type="button" class="chip on" data-pbu="all">All</button>'+BU.map(function(b){ return '<button type="button" class="chip" data-pbu="'+b.k+'">'+b.l+'</button>'; }).join("")+
+        '<span class="lbl" style="font-size:11px;color:var(--ink-soft);margin-left:10px">SEVERITY</span><button type="button" class="chip on" data-psev="all">All</button><button type="button" class="chip" data-psev="High">High</button><button type="button" class="chip" data-psev="Medium">Medium</button>'+
+        '<button type="button" class="btn" id="pendXlsx" style="margin-left:auto">Download all pending tickets (Excel)</button></div>'+
+        '<div style="font-size:12.5px;margin-bottom:10px"><b>'+fi(pend.length)+'</b> tickets are pending in total &middot; <b>'+fi(pastT)+'</b> past their close target &middot; <b>'+fi(old7)+'</b> older than 7 days.</div>'+
+        '<div class="tbl-wrap"><table id="pendTop"><thead><tr><th class="num">#</th><th>Ticket no</th><th>Line</th><th>Category</th><th>Sev</th><th>Raised on</th><th class="num">Pending for</th><th class="num">Close target</th><th class="num">Over target by</th><th class="num">First reply</th><th>Status</th></tr></thead><tbody></tbody></table></div>'+
+        '<p class="desc" style="margin:10px 0 0;font-size:11.5px">All open tickets in the ticket sheet, oldest first (High before Medium on the same day), whatever date range is picked above. Age = days from the day the ticket was raised to '+U.dateLabel(asOf)+' (the latest day in the ticket sheet). The Excel file has every pending ticket: a clean list plus the full raw rows from the ticket sheet.</p></div>';
       return h;
     },
     after: function(){
@@ -193,6 +242,19 @@
       Array.prototype.forEach.call(document.querySelectorAll("[data-cbu]"), function(b){ b.addEventListener("click", function(){ state.bu=b.dataset.cbu; document.querySelectorAll("[data-cbu]").forEach(function(x){ x.classList.toggle("on", x===b); }); draw(); }); });
       Array.prototype.forEach.call(document.querySelectorAll("[data-csort]"), function(b){ b.addEventListener("click", function(){ state.sort=b.dataset.csort; document.querySelectorAll("[data-csort]").forEach(function(x){ x.classList.toggle("on", x===b); }); draw(); }); });
       draw();
+
+      /* 08 longest-pending tickets */
+      var ps={bu:"all", sev:"all"};
+      function drawPend(){ var P=window.__PEND__; if(!P) return; var tb=document.querySelector("#pendTop tbody"); if(!tb) return;
+        var L=P.list.filter(function(x){ return (ps.bu==="all"||x.t.bu===ps.bu) && (ps.sev==="all"||x.t.sev===ps.sev); }).slice(0,20);
+        tb.innerHTML = L.length ? L.map(function(x,i){ var t=x.t;
+          return '<tr><td class="num tnum">'+(i+1)+'</td><td class="tnum">'+esc(t.id||"—")+'</td><td>'+esc(x.line)+'</td><td>'+esc(t.cat)+(t.sub?'<div style="font-size:11px;color:var(--ink-soft)">'+esc(t.sub)+'</div>':'')+'</td><td><span class="sev '+esc(t.sev)+'">'+esc(t.sev)+'</span></td>'+
+            '<td class="tnum">'+U.dateLabel(t.date)+'</td><td class="num tnum" style="font-weight:700;color:'+(x.over>0?'var(--crit)':'inherit')+'">'+fi(x.age)+' d</td><td class="num tnum">'+hrs(x.target)+'</td><td class="num tnum">'+(x.over>0?hrs(x.over):'&mdash;')+'</td><td class="num tnum">'+(t.frt!=null?hrs(t.frt):'<span style="color:var(--crit)">no reply</span>')+'</td><td>'+esc(t.status)+'</td></tr>'; }).join("")
+          : '<tr><td colspan="11" class="empty">No pending tickets for this filter.</td></tr>'; }
+      Array.prototype.forEach.call(document.querySelectorAll("[data-pbu]"), function(b){ b.addEventListener("click", function(){ ps.bu=b.dataset.pbu; document.querySelectorAll("[data-pbu]").forEach(function(x){ x.classList.toggle("on", x===b); }); drawPend(); }); });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-psev]"), function(b){ b.addEventListener("click", function(){ ps.sev=b.dataset.psev; document.querySelectorAll("[data-psev]").forEach(function(x){ x.classList.toggle("on", x===b); }); drawPend(); }); });
+      drawPend();
+      var pbtn=document.getElementById("pendXlsx"); if(pbtn) pbtn.addEventListener("click", function(){ downloadPending(pbtn); });
     },
     explain: function(c){
       return { steps:[
@@ -201,7 +263,8 @@
         {t:"03 &middot; Month by month", see:"Three charts: average first reply, % replied within target, % closed within target.", mean:"Whether speed is improving.", look:"Lines heading down on the % charts."},
         {t:"04 &middot; Spread", see:"How many tickets fall in each time band.", mean:"Averages can hide a long tail; this shows it.", look:"Large counts in the slowest bands."},
         {t:"05 &middot; Categories", see:"Every category with times and pending counts; filter by line and sort.", mean:"Points to the exact issue types that are slow.", look:"Categories with many tickets past target."},
-        {t:"06 &middot; Open tickets by age", see:"Pending tickets by days since raised.", mean:"The backlog and how old it is.", look:"Anything older than 7 days."}],
+        {t:"06 &middot; Open tickets by age", see:"Pending tickets by days since raised.", mean:"The backlog and how old it is.", look:"Anything older than 7 days."},
+        {t:"08 &middot; Longest-pending tickets", see:"The 20 oldest open tickets (filter by line and severity) and an Excel download of every pending ticket with its raw sheet row.", mean:"Which individual patients have waited longest.", look:"High tickets that are days old, and tickets with no first reply."}],
         terms:[
           ["First response time (FRT)","Hours until the patient got the first reply.","first_response_time_in_hrs from the ticket sheet.",UI.SRC.tickets],
           ["Resolution time","Hours until the ticket was closed.","resolution_time from the ticket sheet; closed tickets only.",UI.SRC.tickets],

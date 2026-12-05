@@ -909,7 +909,7 @@
   var liveOK = {};
   var CHIPS = [
     {key:"today", label:"Today"}, {key:"yesterday", label:"Yesterday"}, {key:"7d", label:"Last 7 Days"},
-    {key:"mtd", label:"MTD"}, {key:"m1", label:monthBack(1).label}, {key:"m2", label:monthBack(2).label}, {key:"30d", label:"Last 30 Days"}, {key:"all", label:"All Time"}
+    {key:"mtd", label:"MTD"}, {key:"m1", label:monthBack(1).label}, {key:"m2", label:monthBack(2).label}, {key:"m3", label:monthBack(3).label}, {key:"m4", label:monthBack(4).label}, {key:"30d", label:"Last 30 Days"}, {key:"all", label:"All Time"}
   ];
   var activeChip = "mtd";
   function chipRange(key){
@@ -919,7 +919,7 @@
     if(key==="7d") return {start:addDaysIso(end,-6), end:end};
     if(key==="mtd"){ var mtdEnd = mtdBoundaryEnd(); return {start:monthStartOf(mtdEnd), end:mtdEnd}; }
     if(key==="30d") return {start:addDaysIso(end,-29), end:end};
-    if(key==="m1"||key==="m2"){ var mb=monthBack(key==="m1"?1:2); return {start:mb.start, end:mb.end}; }
+    if(/^m[1-4]$/.test(key)){ var mb=monthBack(+key.slice(1)); return {start:mb.start, end:mb.end}; }
     if(key==="all"){
       var minDate = (state.auditRows||[]).concat(state.archive?state.archive.audits:[]).reduce(function(m,r){return r[0]<m?r[0]:m;}, end);
       return {start:minDate, end:end};

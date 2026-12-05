@@ -41,6 +41,7 @@
     <span class="lbl">Range</span>
     <div class="chips" id="periodChips"></div>
     <div class="dates"><input type="date" id="dFrom"><span style="color:var(--ink-soft);font-size:11px">to</span><input type="date" id="dTo"></div>
+    <div class="cmpsel"><span class="lbl">Compare with</span><select id="cmpSel" aria-label="Compare with"><option value="">Previous period</option></select></div>
     <span class="range" id="rangeLabel"></span>
   </div>
 
@@ -53,7 +54,7 @@
   <footer id="sources"></footer>
 </div>
 
-<script src="cc-core.js?v=20261202b"></script>
+<script src="cc-core.js?v=20261205a"></script>
 <script>
 (function(){
   "use strict";
@@ -75,7 +76,7 @@
   /* comparison window for any custom range: the same number of days just before it */
   function prevWindow(s,e){
     var p = PERIODS.filter(function(x){ return x.start===s && x.end===e; })[0];
-    if(p){ var q=CC.previousOf(p); return {start:q.start, end:q.end, label:q.label}; }
+    if(p || CC.getCompare()){ var q=CC.previousOf(p || {start:s, end:e}); return {start:q.start, end:q.end, label:q.label}; }
     var days = Math.round((new Date(e)-new Date(s))/86400000)+1;
     var pe = U.addDaysIso(s,-1), ps = U.addDaysIso(pe,-(days-1));
     return {start:ps, end:pe, label:"previous "+days+" days"};
@@ -228,6 +229,8 @@
     });
     function onDate(){ if(dF.value && dT.value && dF.value<=dT.value){ RANGE={start:dF.value, end:dT.value}; render(); } }
     dF.addEventListener("change", onDate); dT.addEventListener("change", onDate);
+    var cs=document.getElementById("cmpSel"); if(cs){ cs.innerHTML=CC.compareOptions(DATA||d); cs.classList.toggle("on", !!CC.getCompare());
+      cs.addEventListener("change", function(){ CC.setCompare(cs.value); cs.classList.toggle("on", !!cs.value); render(); }); }
     render();
   }
   CC.load(onData).then(onData).catch(function(e){ if(started) return; document.getElementById("content").innerHTML='<div class="panel empty">Could not load data: '+esc(e&&e.message||e)+'</div>'; });
