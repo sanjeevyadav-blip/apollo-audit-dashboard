@@ -207,7 +207,7 @@
 
     /* ---- key points + trend ---- */
     html += '<div class="grid2" style="margin-top:0">';
-    html += '<div><div class="section-label"><span class="n">04</span>Key points for the board</div><div class="panel"><ul class="points">'+keyPoints(R,P,pv).join("")+'</ul></div></div>';
+    html += '<div><div class="section-label"><span class="n">04</span>Key points for the board</div><div class="panel"><ul class="points">'+keyPoints(R,P,pv).join("")+'</ul>'+scoreStory(5)+'</div></div>';
     html += '<div><div class="section-label"><span class="n">05</span>Score trend &middot; <span id="trendModeLbl">'+(TREND_MODE==="month"?"monthly":"weekly")+'</span></div><div class="panel"><div class="trend-toggle" style="display:flex;gap:6px;margin-bottom:10px"><button type="button" class="chip'+(TREND_MODE==="month"?" on":"")+'" data-tm="month">Monthly</button><button type="button" class="chip'+(TREND_MODE==="week"?" on":"")+'" data-tm="week">Weekly</button></div><div id="trendBox">'+trendChart()+'</div></div></div>';
     html += '</div>';
 
@@ -306,6 +306,111 @@
     }
     out.push('<li class="'+(A.zero?'crit':'')+'"><span class="ic">4</span><span><b>'+fi(A.zero)+'</b> critical errors in <b>'+fi(A.scored)+'</b> audits ('+f1(D.critical.rate,2)+'%); audit coverage <b>'+f1(A.coverage,2)+'%</b> of consults against the '+CC.CFG.COVERAGE_TARGET_LOW+'&ndash;'+CC.CFG.COVERAGE_TARGET_HIGH+'% target.</span></li>');
     return out;
+  }
+
+  /* How the score moved over the last full months (e.g. Aug -> Nov): which parameter changed and why.
+     Built from the same compute() as the score, month by month; numbering continues after the key points. */
+  function scoreStory(startNo){
+    var months = CC.periods(DATA).filter(function(m){ return !m.partial; }).map(function(m){ return {m:m, r:CC.compute(DATA, m.start, m.end)}; })
+      .filter(function(x){ return x.r.overall!=null && !x.r.audit.incomplete; });
+    months = months.slice(-4);
+    if(months.length < 2) return '';
+    var F = months[0], L = months[months.length-1], fr = F.r, lr = L.r;
+    var fm = F.m.short.replace(/ 20\d\d$/,""), lm = L.m.short;
+    var no = startNo, out = [];
+    function sg(n,d){ return (n>0?'+':(n<0?'&minus;':''))+f1(Math.abs(n),d==null?1:d); }
+    function pct(a,b){ return b ? (a/b*100) : null; }
+    function li(cls, html){ out.push('<li class="'+cls+'"><span class="ic">'+(no++)+'</span><span>'+html+'</span></li>'); }
+    var KEYS = ["critical","high","medium","others"];
+    var NM = {critical:"Critical errors", high:"High tickets", medium:"Medium tickets", others:"Other audit misses"};
+    function gain(k, a, b){ return (a.deductions[k].pts||0) - (b.deductions[k].pts||0); }   /* score points won back between a and b */
+    function line(r, key){ return r.tickets.lines.filter(function(b){ return b.key===key; })[0] || {}; }
+    function proj(r, t){ return r.audit.projects.filter(function(x){ return x.type===t; })[0] || {}; }
+
+    /* 1. the path */
+    var net = lr.overall - fr.overall;
+    li(net>=0?'':'warn', 'Score path: '+months.map(function(x){ return esc(x.m.short.replace(/ 20\d\d$/,""))+' <b>'+f1(x.r.overall)+'</b>'; }).join(' &rarr; ')+
+      ' &mdash; <b>'+sg(net)+'</b> points from '+esc(fm)+' to '+esc(lm)+'. Points lost to problems went from <b>'+f1(fr.deductions.total)+'</b> to <b>'+f1(lr.deductions.total)+'</b>.');
+
+    /* 2. each parameter's contribution, biggest gain first */
+    var contrib = KEYS.map(function(k){ return {k:k, g:gain(k, fr, lr)}; }).sort(function(a,b){ return b.g-a.g; });
+    li('', 'What moved the score ('+esc(fm)+' &rarr; '+esc(lm)+', points lost): '+contrib.map(function(c){
+      return NM[c.k]+' '+f1(fr.deductions[c.k].pts)+' &rarr; '+f1(lr.deductions[c.k].pts)+' (<b>'+sg(c.g)+'</b> to the score)'; }).join('; ')+'.');
+
+    /* 3. critical errors: why */
+    var fa = fr.audit, la = lr.audit, cg = gain("critical", fr, lr);
+    var pz = ["PDS","Non Pharma","PDS- Mounjaro","WLP - Non Pharma"].map(function(t){ var a=proj(fr,t), b=proj(lr,t); return {t:t, a:a.zero||0, b:b.zero||0}; })
+      .filter(function(x){ return x.a||x.b; }).sort(function(x,y){ return Math.abs(y.a-y.b)-Math.abs(x.a-x.b); });
+    li(cg>=0?'':'crit', '<b>Critical errors</b> (zero-score audits, &times;6): <b>'+fi(fa.zero)+'</b> of '+fi(fa.scored)+' audits ('+f1(fr.deductions.critical.rate,2)+'%) in '+esc(fm)+' vs <b>'+fi(la.zero)+'</b> of '+fi(la.scored)+' ('+f1(lr.deductions.critical.rate,2)+'%) in '+esc(lm)+
+      ' &mdash; '+(cg>=0?'worth ':'costing ')+'<b>'+f1(Math.abs(cg))+'</b> points. '+pz.slice(0,2).map(function(x){ return esc(x.t)+' '+fi(x.a)+' &rarr; '+fi(x.b); }).join(', ')+'.');
+
+    /* 4. biggest single-month step and what drove it */
+    var steps = []; for(var i=1;i<months.length;i++){ var a=months[i-1], b=months[i]; var d=b.r.overall-a.r.overall;
+      var drv = KEYS.map(function(k){ return {k:k, g:gain(k, a.r, b.r)}; }).sort(function(x,y){ return Math.abs(y.g)-Math.abs(x.g); })[0];
+      steps.push({a:a, b:b, d:d, drv:drv}); }
+    var big = steps.slice().sort(function(x,y){ return Math.abs(y.d)-Math.abs(x.d); })[0];
+    li(big.d>=0?'':'warn', 'Biggest one-month move: <b>'+esc(big.a.m.short.replace(/ 20\d\d$/,""))+' &rarr; '+esc(big.b.m.short.replace(/ 20\d\d$/,""))+' '+sg(big.d)+'</b>, mostly from '+NM[big.drv.k].toLowerCase()+' ('+sg(big.drv.g)+' points'+
+      (big.drv.k==="critical" ? '; zero-score audits '+fi(big.a.r.audit.zero)+' &rarr; '+fi(big.b.r.audit.zero) : '')+').');
+
+    /* 5. latest month vs the one before */
+    var last = steps[steps.length-1];
+    if(last !== big){
+      var lc = KEYS.map(function(k){ return {k:k, g:gain(k, last.a.r, last.b.r)}; }).filter(function(c){ return Math.abs(c.g)>=0.05; }).sort(function(x,y){ return x.g-y.g; });
+      li(last.d>=0?'':'warn', 'Latest month: <b>'+esc(last.a.m.short.replace(/ 20\d\d$/,""))+' &rarr; '+esc(last.b.m.short.replace(/ 20\d\d$/,""))+' '+sg(last.d)+'</b> &mdash; '+
+        lc.map(function(c){ return NM[c.k].toLowerCase()+' '+sg(c.g); }).join(', ')+'.');
+    }
+
+    /* 6-7. ticket parameters: which business line drove the per-1,000 rate */
+    function ticketPoint(k, rateKey, cntKey, w){
+      var g = gain(k, fr, lr);
+      var ls = lr.tickets.lines.map(function(b){ var a=line(fr,b.key); return {lbl:b.label, a:a[rateKey], b:b[rateKey], na:a[cntKey]||0, nb:b[cntKey]||0, oa:a.orders||0, ob:b.orders||0}; })
+        .filter(function(x){ return x.a!=null && x.b!=null; }).sort(function(x,y){ return (y.b-y.a)-(x.b-x.a); });
+      var worst = ls[0], best = ls[ls.length-1];
+      var txt = '<b>'+NM[k]+'</b> (&times;'+w+'): average '+f1(fr.deductions[k].rate,2)+' &rarr; '+f1(lr.deductions[k].rate,2)+' per 1,000 orders ('+sg(g)+' to the score). ';
+      if(worst && worst.b>worst.a) txt += esc(worst.lbl)+' rose '+f1(worst.a,2)+' &rarr; '+f1(worst.b,2)+' ('+fi(worst.na)+' &rarr; '+fi(worst.nb)+' tickets on '+fi(worst.oa)+' &rarr; '+fi(worst.ob)+' orders)';
+      if(best && best!==worst && best.b<best.a) txt += (worst && worst.b>worst.a ? '; ' : '')+esc(best.lbl)+' improved '+f1(best.a,2)+' &rarr; '+f1(best.b,2);
+      li(g>=0?'':(g<-1.5?'crit':'warn'), txt+'.');
+    }
+    ticketPoint("high", "highPer1k", "high", CC.CFG.D_HIGH);
+    ticketPoint("medium", "medPer1k", "medium", CC.CFG.D_MEDIUM);
+
+    /* 8. top High-severity category */
+    function topHigh(r){ var all=[]; r.tickets.lines.forEach(function(b){ b.catList.forEach(function(c){ if(c.sev==="High") all.push({bu:b.label, key:b.key, cat:c.cat, n:c.n}); }); }); return all.sort(function(a,b){ return b.n-a.n; }); }
+    var th = topHigh(lr)[0];
+    if(th){ var thf = topHigh(fr).filter(function(x){ return x.cat===th.cat && x.key===th.key; })[0] || {n:0};
+      var lo = line(lr, th.key).orders, fo = line(fr, th.key).orders;
+      li(th.n<=thf.n?'':'warn', 'Top High ticket is still <b>'+esc(th.cat)+'</b> ('+esc(th.bu)+'): '+fi(thf.n)+' &rarr; '+fi(th.n)+' tickets'+
+        (fo&&lo ? ' ('+f1(thf.n/fo*1000,2)+' &rarr; '+f1(th.n/lo*1000,2)+' per 1,000 '+esc(th.bu)+' orders)' : '')+', '+f1(lr.tickets.high?th.n/lr.tickets.high*100:0,0)+'% of all High tickets in '+esc(lm)+'.'); }
+
+    /* 9. other audit misses: quality of the audits that passed */
+    var og = gain("others", fr, lr);
+    var pa = ["PDS","Non Pharma","PDS- Mounjaro","WLP - Non Pharma"].map(function(t){ var a=proj(fr,t), b=proj(lr,t); return {t:t, a:a.avg, b:b.avg}; })
+      .filter(function(x){ return x.a!=null && x.b!=null; }).sort(function(x,y){ return Math.abs(y.b-y.a)-Math.abs(x.b-x.a); })[0];
+    li(og>=0?'':'warn', '<b>Other audit misses</b> (&times;1): audits that scored above zero averaged '+f1(fr.audit.nonZeroAvg)+'% &rarr; '+f1(lr.audit.nonZeroAvg)+'% ('+sg(og)+' to the score)'+
+      (pa ? '; '+esc(pa.t)+' average audit score '+f1(pa.a)+'% &rarr; '+f1(pa.b)+'%' : '')+'.');
+
+    /* 10. order volumes: the denominator of every ticket rate */
+    var ov = lr.tickets.lines.map(function(b){ var a=line(fr,b.key).orders||0; return {lbl:b.label, a:a, b:b.orders||0, d:a?(b.orders-a)/a*100:null}; }).filter(function(x){ return x.d!=null; });
+    var fewer = ov.filter(function(x){ return x.d < -2; });
+    li(fewer.length?'warn':'', 'Order volumes '+esc(fm)+' &rarr; '+esc(lm)+': '+ov.map(function(x){ return esc(x.lbl)+' '+sg(x.d,0)+'%'; }).join(', ')+'.'+
+      (fewer.length ? ' Fewer orders push the per-1,000 ticket rates up even when ticket counts stay about the same.' : ''));
+
+    /* 11. business-line scores and each line's main driver */
+    var buTxt = BU_ORDER.map(function(k){ var a=fr.bu[k], b=lr.bu[k]; if(a.score==null||b.score==null) return null;
+      var drv = KEYS.map(function(kk){ return {k:kk, g:(a.ded[kk].pts||0)-(b.ded[kk].pts||0)}; }).sort(function(x,y){ return Math.abs(y.g)-Math.abs(x.g); })[0];
+      return '<b>'+esc(b.label)+'</b> '+f1(a.score)+' &rarr; '+f1(b.score)+' ('+NM[drv.k].toLowerCase()+' '+sg(drv.g)+')'; }).filter(Boolean);
+    if(buTxt.length) li('', 'By business line: '+buTxt.join('; ')+'.');
+
+    /* 12. audit volume and coverage */
+    li('', 'Audits done: '+fi(fa.audits)+' in '+esc(fm)+' &rarr; '+fi(la.audits)+' in '+esc(lm)+(la.coverage ? '; coverage '+(fa.coverage?f1(fa.coverage,2)+'% &rarr; ':'')+f1(la.coverage,2)+'% of consults (target '+CC.CFG.COVERAGE_TARGET_LOW+'&ndash;'+CC.CFG.COVERAGE_TARGET_HIGH+'%)' : '')+'. Coverage is not scored but sets how reliable the audit numbers are.');
+
+    /* 13. where the next points are */
+    var nxt = KEYS.slice().sort(function(a,b){ return (lr.deductions[b].pts||0)-(lr.deductions[a].pts||0); });
+    li('crit', 'Where the next points are: in '+esc(lm)+' the largest losses were '+nxt.slice(0,2).map(function(k){ return NM[k].toLowerCase()+' (&minus;'+f1(lr.deductions[k].pts)+')'; }).join(' and ')+
+      '. Halving '+NM[nxt[0]].toLowerCase()+' alone would add about '+f1((lr.deductions[nxt[0]].pts||0)/2)+' points.');
+
+    return '<div style="margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;font-weight:700">How the score moved, '+esc(fm)+' &rarr; '+esc(lm)+
+      ' <span style="font-weight:400;color:var(--ink-soft)">&middot; full months, same scoring as above</span></div><ul class="points">'+out.join("")+'</ul>';
   }
 
   /* weekly overall score, all weeks with data; weeks whose audit data is incomplete are drawn hollow + dashed */
