@@ -76,9 +76,9 @@
 
   var NAV = window.__AUDIT_NAV__;
   UI.page({
-    navHtml: NAV, pageLabel: "Page 7 · Score Drivers.",
+    navHtml: NAV, pageLabel: "Page 2 · Score Drivers.",
     title: "Score Drivers · why each business line moved",
-    subtitle: "Page 7 &middot; month on month, by business line: was it audits or tickets, and which part",
+    subtitle: "Page 2 &middot; month on month, by business line: was it audits or tickets, and which part",
     intro: "Each business line has its own score (same weights as the overall score: critical errors &times;6, High tickets &times;4, Medium tickets &times;2, other audit misses &times;1). This page splits each line&rsquo;s change against the comparison period into audits and tickets, then shows exactly which ticket categories, audit types and checklist items made the difference.",
     render: function(c){
       var M=c.M, PM=c.PM, D=c.D, h='';
