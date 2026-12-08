@@ -3307,9 +3307,12 @@
   function loadLoginLive(){
     function get(url){ return sheetFetch(url + "&_ts=" + Date.now(), {cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.text(); }).then(parseCSV); }
     var dataUrl = "https://docs.google.com/spreadsheets/d/" + FILE_LOGIN_DATA + "/gviz/tq?tqx=out:csv&gid=0&tq=" + encodeURIComponent("select A, B, sum(C) where A is not null and C is not null group by A, B");
-    var docUrl  = "https://docs.google.com/spreadsheets/d/" + FILE_LOGIN + "/gviz/tq?tqx=out:csv&sheet=" + encodeURIComponent("Doctors");
-    return Promise.all([get(dataUrl), get(docUrl)]).then(function(res){
-      var L = res[0], D = res[1], rows = [], byId = {}, byName = {}, from = null;
+    function docUrl(tab){ return "https://docs.google.com/spreadsheets/d/" + FILE_LOGIN + "/gviz/tq?tqx=out:csv&sheet=" + encodeURIComponent(tab); }
+    /* "Doctors" is a live IMPORTRANGE of pds_doctors and breaks when that heavy workbook doesn't answer (#REF!);
+       "DoctorsSnapshot" is a pasted copy of the same list (8 Dec 2026). Both are read; the live list wins where present. */
+    return Promise.all([get(dataUrl), get(docUrl("DoctorsSnapshot")).catch(function(){ return []; }), get(docUrl("Doctors")).catch(function(){ return []; })]).then(function(res){
+      var L = res[0], rows = [], byId = {}, byName = {}, from = null;
+      var D = (res[1]||[]).concat((res[2]&&res[2].length>1 ? res[2].slice(1) : []));
       for(var i=1;i<L.length;i++){
         var r=L[i]; if(!r) continue;
         var em=String(r[0]||"").trim().toLowerCase(), dt=String(r[1]||"").trim(), mn=parseFloat(String(r[2]||"").replace(/,/g,""));
