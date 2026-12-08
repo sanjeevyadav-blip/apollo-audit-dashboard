@@ -197,6 +197,9 @@
   @media (max-width:1100px){ .row2{grid-template-columns:1fr} .da-grid{grid-template-columns:1fr} }
   @media (max-width:760px){ .rowfull .tbl-wrap, .row2 .tbl-wrap, .da-grid .tbl-wrap{overflow-x:auto} }
 
+  /* column titles stay visible while a table scrolls up and down inside its box (explicit request 2026-12-09) */
+  .tbl-wrap thead th{position:sticky;top:0;z-index:3;background:var(--surface);box-shadow:inset 0 -1px 0 var(--line-strong)}
+  .tbl-wrap thead tr:nth-child(2) th{top:var(--th1h,30px)}
   /* ===== Tables ===== */
   .tbl-wrap{overflow-x:auto}
   /* Used by the narrow "Auditor working time" table (right column of the auditor/cancellation grid)
