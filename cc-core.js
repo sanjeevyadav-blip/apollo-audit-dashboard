@@ -29,7 +29,7 @@
     FILE_WLP: "15S35EFbog1e00UwEByq0bQomvaw5OaBrHCkib_vHXzQ",
     FILE_CANCEL: "1AACuecSEz3JvPZPSwpzCj6XVWEkF8kY6NWlYHGZi7cY", CANCEL_GID: "909502922",
     CANCEL_NEW_TAB: "PDS_Cancellation_Sheet_2", CANCEL_SWITCH_DATE: "2026-09-28",
-    FILE_CONSULT: "10uJxWSe0jWpfuJRA5girKGafhm7y_GLEw1tW5zz_hHg", CONSULT_GID: "1752463132"
+    FILE_CONSULT: "10uJxWSe0jWpfuJRA5girKGafhm7y_GLEw1tW5zz_hHg", CONSULT_GID: "1752463132", CONSULT_GID_OLD: "874680989"
   };
 
   var BUS = [
@@ -273,14 +273,14 @@
   }
   /* Completed consults per day x project (same rules as the audit dashboard's Total Consult):
      Completed only; WLP - Non Pharma (GLP) at booked level; PDS Cancellation = PDS consults with Status Cancelled. */
-  function loadConsults(){
-    return gvizJson(CFG.FILE_CONSULT, "gid="+CFG.CONSULT_GID, "select * limit 1").then(function(j){
+  function loadConsultsTab(gid){
+    return gvizJson(CFG.FILE_CONSULT, "gid="+gid, "select * limit 1").then(function(j){
       var L={}, isDate=false;
       j.table.cols.forEach(function(c,i){ var l=(c.label||"").trim().toLowerCase(), x=colLetter(i);
         if(l==="date"){ L.d=x; isDate=/^date/.test(c.type||""); } else if(l==="consult_type") L.t=x; else if(l==="status") L.s=x; else if(l==="total_consult") L.n=x; });
       if(!L.d||!L.t||!L.s||!L.n) throw new Error("Extract 1 columns not found");
       var floor="2026-07-01";
-      return gvizJson(CFG.FILE_CONSULT, "gid="+CFG.CONSULT_GID,
+      return gvizJson(CFG.FILE_CONSULT, "gid="+gid,
         "select "+L.d+","+L.t+","+L.s+",sum("+L.n+") where "+L.d+" >= "+(isDate?"date '"+floor+"'":"'"+floor+"'")+" group by "+L.d+","+L.t+","+L.s);
     }).then(function(j){
       var MAP={"PDS":"PDS","PDS Mounjaro":"PDS- Mounjaro","Non Pharma":"Non Pharma","GLP":"WLP - Non Pharma"};
@@ -301,6 +301,17 @@
     });
   }
 
+  /* "Extract 1" holds consults from 1 Oct 2026; "Extract 2" (same layout) holds Aug - early Oct 2026.
+     Extract 2 fills only the days before Extract 1 starts, so no day is counted twice. */
+  function loadConsults(){
+    return Promise.all([loadConsultsTab(CFG.CONSULT_GID), loadConsultsTab(CFG.CONSULT_GID_OLD).catch(function(){ var e=[]; e.raw=[]; return e; })]).then(function(res){
+      var a=res[0], b=res[1], min=null;
+      a.forEach(function(x){ if(!min || x.date<min) min=x.date; }); (a.raw||[]).forEach(function(x){ if(!min || x.date<min) min=x.date; });
+      function old(x){ return !min || x.date<min; }
+      var out=a.concat(b.filter(old)); out.raw=(a.raw||[]).concat((b.raw||[]).filter(old));
+      return out;
+    });
+  }
   /* Loads everything. Each source fails on its own (status recorded) so one broken sheet doesn't blank the page.
      The main audit workbook (PDS / Non Pharma tabs) can take minutes to answer, so load(onFast) calls onFast(data)
      as soon as every other sheet is in (data.auditPending = audit types still loading), then resolves with the
