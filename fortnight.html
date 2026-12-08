@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fortnightly Review · Apollo 24|7 Audit Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://docs.google.com" crossorigin>
+<link rel="stylesheet" href="cc.css?v=20261208">
+<style id="story">
+.st-col{display:flex;flex-direction:column} .st-col>.panel{flex:1}
+.st-hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:center}
+.st-head{font-size:16px;line-height:1.55;font-weight:500}
+.st-path{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.st-chip{display:inline-flex;flex-direction:column;align-items:center;padding:6px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font-family:var(--font-mono)}
+.st-chip small{font-size:10.5px;color:var(--ink-soft);letter-spacing:.04em;text-transform:uppercase} .st-chip b{font-size:17px}
+.st-step{font-family:var(--font-mono);font-size:12px;font-weight:700}
+.st-g{color:var(--good)} .st-b{color:var(--crit)}
+.st-ct{font-size:12.5px;font-weight:700;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap} .st-ct span{font-weight:400;color:var(--ink-soft);font-size:11.5px}
+.st-bar{display:grid;grid-template-columns:150px minmax(0,1fr) 52px;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:12.5px}
+.st-bar:first-of-type{border-top:0} .st-bl{display:flex;flex-direction:column} .st-bl small{color:var(--ink-soft);font-size:11px}
+.st-bar>b{font-family:var(--font-mono);text-align:right}
+.st-track{position:relative;height:14px;background:linear-gradient(var(--line-strong),var(--line-strong)) center/1px 100% no-repeat}
+.st-track i{position:absolute;top:2px;bottom:2px;border-radius:3px} .st-track i.pos{left:50%;background:var(--good)} .st-track i.neg{right:50%;background:var(--crit)}
+.st-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px;align-items:stretch}
+.st-card{border-top:3px solid var(--line-strong)} .st-card.st-good{border-top-color:var(--good)} .st-card.st-bad{border-top-color:var(--crit)} .st-card.st-ctx{border-top-color:var(--accent)}
+.st-card .st-ct{margin-bottom:12px} .st-t{display:block;font-size:12.5px;margin-bottom:1px}
+@media (max-width:1100px){ .st-hero{grid-template-columns:1fr} .st-grid{grid-template-columns:1fr} }
+@media (max-width:560px){ .st-bar{grid-template-columns:110px minmax(0,1fr) 46px} }
+</style>
+<style id="nav8">
+/* 8-page menu: always fits inside the screen */
+.page-toggle-wrap{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);padding:0 16px}
+.page-toggle-wrap .page-toggle{max-width:calc(100vw - 32px);flex-wrap:wrap;justify-content:center;row-gap:4px}
+.page-toggle-wrap .page-toggle a{padding:8px 13px;gap:6px}
+.page-toggle-wrap .page-toggle .pg{display:none}
+@media (max-width:1380px){ .page-toggle-wrap .page-toggle a{padding:7px 9px;font-size:12px;gap:5px} .page-toggle-wrap .page-toggle{border-radius:20px} }
+@media (max-width:1100px){ .page-toggle-wrap .page-toggle svg{display:none} }
+</style>
+<style id="fn">
+.fsel{display:flex;align-items:center;gap:6px} .fsel select{font-family:var(--font-mono);font-size:11.5px;border:1px solid var(--line-strong);border-radius:6px;padding:4px 7px;background:var(--surface);color:var(--ink);cursor:pointer}
+.fn-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.fn-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.fn-tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 13px;box-shadow:var(--shadow);min-width:0}
+.fn-tile .k{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+.fn-tile .v{font-family:var(--font-mono);font-size:24px;font-weight:600;margin:6px 0 2px;line-height:1.1}
+.fn-tile .s{font-size:11px;color:var(--ink-soft)} .fn-tile .c{font-size:11.5px;margin-top:6px}
+.fn-chart svg{display:block;width:100%;height:auto} .fn-chart text{font-family:var(--font-mono);font-size:10px;fill:var(--ink-soft)}
+.fn-chart .grid line{stroke:var(--line);stroke-width:1}
+.fn-tbl td .d{display:block;font-size:10.5px;margin-top:2px}
+.fn-tbl tr.sel td{background:var(--accent-soft)} .fn-tbl tr.cmp td{background:var(--surface-2)}
+.fn-tbl tbody tr{cursor:pointer} .fn-tbl tbody tr:hover td{background:var(--surface-2)}
+.fn-tbl th{white-space:normal;line-height:1.3;vertical-align:bottom} .fn-tbl td{white-space:nowrap}
+.tag{display:inline-block;font-size:10px;font-weight:700;border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:middle}
+.tag.s{background:var(--accent-soft);color:var(--accent-ink)} .tag.c{background:var(--surface-2);color:var(--ink-soft);border:1px solid var(--line)}
+.pchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+@media (max-width:1100px){ .fn-top{grid-template-columns:1fr} .fn-tiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <style>@media (max-width:1500px){ .page-toggle a{padding:8px 14px} .page-toggle .pg{display:none} } @media (max-width:1100px){ .page-toggle{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 32px);border-radius:18px} .page-toggle a{padding:8px 12px} }</style><div class="page-toggle-wrap"><nav class="page-toggle" aria-label="Switch page"><a href="index.html"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 11.5a6 6 0 0 1 12 0" stroke-linecap="round"/><path d="M8 11.5 10.8 7" stroke-linecap="round"/><circle cx="8" cy="11.5" r="1.1" fill="currentColor"/></svg><span class="pg">PAGE 1</span>Compliance Scorecard</a><a href="drivers.html"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 13.5h12" stroke-linecap="round"/><path d="M4 11V7M8 11V4M12 11V8.5" stroke-linecap="round"/><path d="M10.5 2.5 12.5 4.5 14.5 2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pg">PAGE 2</span>Score Drivers</a><a href="fortnight.html" aria-current="page"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="12" rx="1.6"/><path d="M1.5 6h13M5 1v3M11 1v3M8 6v8.5" stroke-linecap="round"/></svg><span class="pg">PAGE 3</span>Fortnightly Review</a><a href="deepdive.html"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3.5h12M2 8h8M2 12.5h5" stroke-linecap="round"/><circle cx="12.5" cy="11.5" r="2.2"/><path d="M14.1 13.1 15 14" stroke-linecap="round"/></svg><span class="pg">PAGE 4</span>Compliance Deep-dive</a><a href="dashboard.html"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="1.5" width="5.5" height="7" rx="1.2"/><rect x="9" y="1.5" width="5.5" height="4" rx="1.2"/><rect x="9" y="7.5" width="5.5" height="7" rx="1.2"/><rect x="1.5" y="10.5" width="5.5" height="4" rx="1.2"/></svg><span class="pg">PAGE 5</span>Full Dashboard</a><a href="report.html"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" stroke-linejoin="round"/><path d="M9.5 1.5v3h3"/><path d="M5.5 12.5v-2.5M8 12.5V8M10.5 12.5V9.5" stroke-linecap="round"/></svg><span class="pg">PAGE 6</span>Audit Coverage Report</a><a href="insights.html"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.6 10.6 14.5 14.5" stroke-linecap="round"/><path d="M4.8 8.2 6.4 6.6 7.6 7.8 9.4 5.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pg">PAGE 7</span>Quality Insights</a><a href="governance.html"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.5 13.5 3.5v4.2c0 3.2-2.3 5.6-5.5 6.8-3.2-1.2-5.5-3.6-5.5-6.8V3.5z" stroke-linejoin="round"/><path d="M5.6 8.1 7.3 9.8 10.5 6.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pg">PAGE 8</span>Clinical Governance</a><a href="times.html"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8.5" r="5.8"/><path d="M8 5.2v3.5l2.3 1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.3 1.5h3.4" stroke-linecap="round"/></svg><span class="pg">PAGE 9</span>Ticket Times</a></nav></div>
+
+  <header class="top">
+    <div class="top-id">
+      <span class="mark">APOLLO 24|7</span>
+      <div>
+        <h1>Fortnightly Review</h1>
+        <p>Page 3 &middot; each month split into two fortnights since August 2026 (1&ndash;15 and 16&ndash;end by default) &middot; what changed between the last two fortnights, and why</p>
+      </div>
+    </div>
+    <div class="top-meta">
+      <span class="status-chip off" id="status"><span class="dot"></span><span id="statusText">Loading live data…</span></span>
+      <span>Data through <b id="through">—</b></span>
+      <span class="noprint"><button class="btn" onclick="window.print()">Print / Save PDF</button></span>
+    </div>
+  </header>
+
+  <p class="page-intro" style="font-size:13px;color:var(--ink-soft);margin:0 0 14px;max-width:1100px">Each month is split into two fortnights: <b>1&ndash;15</b> and <b>16&ndash;end</b>. Every number uses the same scoring as the Compliance Scorecard (100 minus points lost: critical errors &times;6, High tickets per 1,000 orders &times;4, Medium &times;2, other audit misses &times;1). Pick a fortnight and what to compare it with; by default the latest complete fortnight is compared with the one before. Change <b>2nd fortnight starts on day</b> (for example 15 for 1&ndash;14 / 15&ndash;end) and every number, table and insight on the page is recalculated.</p>
+
+  <div class="periodbar">
+    <div class="fsel"><span class="lbl">2nd fortnight starts on day</span><input type="number" id="fnSplit" min="2" max="28" value="16" aria-label="Second fortnight starts on day" style="width:62px;font-family:var(--font-mono);font-size:11.5px;border:1px solid var(--line-strong);border-radius:6px;padding:4px 7px;background:var(--surface);color:var(--ink)"></div>
+    <div class="fsel"><span class="lbl">Fortnight</span><select id="fnSel" aria-label="Fortnight"></select></div>
+    <div class="fsel"><span class="lbl">Compare with</span><select id="fnCmp" aria-label="Compare with"></select></div>
+    <span class="range" id="rangeLabel"></span>
+  </div>
+
+  <div id="note"></div>
+  <div id="content"><div class="loading">Reading the audit, ticket and order sheets…</div></div>
+
+  <footer style="margin-top:30px">Fortnights run from the 1st to the day before the chosen split day, and from the split day to the last day of each month (1&ndash;15 and 16&ndash;end by default). A fortnight that is still running is marked <b>(to date)</b> and compared on rates (per 1,000 orders, % of audits), so a part-fortnight can be compared with a full one. Audits are dated by Date of Audit; consults and orders use the D&minus;1 rule, same as every other page. Past fortnights read the past-data sheets listed in the backup list.</footer>
+</div>
+
+<script src="cc-core.js?v=20261205a"></script>
+<script>
+(function(){
+  "use strict";
+  var U = CC.util, DATA = null, FN = [], RS = [], SELI = -1, CMPI = -1;
+  var SPLIT = 16;   /* day the second fortnight starts (1..SPLIT-1, SPLIT..end); changeable on the page */
+  try{ var sv=+localStorage.getItem("fn_split"); if(sv>=2 && sv<=28) SPLIT=sv; }catch(e){}
+  function pad(n){ return (n<10?"0":"")+n; }
+  var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  function fi(n){ return (n==null||isNaN(n)) ? "—" : Math.round(n).toLocaleString("en-IN"); }
+  function f1(n,d){ return (n==null||isNaN(n)) ? "—" : n.toFixed(d==null?1:d); }
+  function sg(n,d){ return (n>0?'+':(n<0?'&minus;':''))+f1(Math.abs(n),d==null?1:d); }
+  function delta(cur, prev, d, higherIsBetter, suffix){
+    if(cur==null||prev==null||isNaN(cur)||isNaN(prev)) return '<span class="delta flat">&mdash;</span>';
+    var diff = cur-prev, eps = Math.pow(10,-(d==null?1:d))/2;
+    if(Math.abs(diff) < eps) return '<span class="delta flat">&#9644; 0</span>';
+    var good = higherIsBetter ? diff>0 : diff<0;
+    return '<span class="delta '+(good?'up':'down')+'">'+(diff>0?'&#9650; +':'&#9660; &minus;')+(d===0?fi(Math.abs(diff)):f1(Math.abs(diff),d))+(suffix||'')+'</span>';
+  }
+  function monthEnd(ym){ return new Date(Date.UTC(+ym.slice(0,4), +ym.slice(5,7), 0)).toISOString().slice(0,10); }
+  function nextMonth(ym){ var y=+ym.slice(0,4), m=+ym.slice(5,7)+1; if(m>12){ m=1; y++; } return y+"-"+(m<10?"0":"")+m; }
+
+  /* every fortnight from the first data month to the latest data day */
+  function fortnights(D){
+    var out=[], last=D.through; if(!last) return out;
+    for(var ym=CC.CFG.FIRST_MONTH; ym<=last.slice(0,7); ym=nextMonth(ym)){
+      var me=monthEnd(ym), mn=MON[+ym.slice(5,7)-1];
+      [[ym+"-01", ym+"-"+pad(SPLIT-1), "1–"+(SPLIT-1)+" "+mn, mn+" H1"], [ym+"-"+pad(SPLIT), me, SPLIT+"–"+(+me.slice(8,10))+" "+mn, mn+" H2"]].forEach(function(h){
+        if(h[0] > last) return;
+        var e = h[1] > last ? last : h[1];
+        out.push({start:h[0], end:e, fullEnd:h[1], partial:e<h[1], label:h[2]+" "+ym.slice(0,4)+(e<h[1]?" (to "+(+e.slice(8,10))+" "+mn+")":""), short:h[2]+(e<h[1]?"*":""), key:h[3]});
+      });
+    }
+    return out;
+  }
+  function cmpCompute(ci, si){
+    var t = CC.ticketEndFor ? CC.ticketEndFor(DATA, {start:FN[si].start, end:FN[si].end}, {start:FN[ci].start, end:FN[ci].end}) : null;
+    return CC.compute(DATA, FN[ci].start, FN[ci].end, t);
+  }
+
+  var KEYS = ["critical","high","medium","others"];
+  var NM = {critical:"Critical errors", high:"High tickets", medium:"Medium tickets", others:"Audit misses"};
+  var AUD_TYPES = ["PDS","PDS- Mounjaro","Non Pharma","WLP - Non Pharma"];
+  var BU_ORDER = ["pharma","consult","diagnostics"];
+  function gain(k, a, b){ return (a.deductions[k].pts||0) - (b.deductions[k].pts||0); }
+  function line(r, key){ return r.tickets.lines.filter(function(b){ return b.key===key; })[0] || {}; }
+  function proj(r, t){ return r.audit.projects.filter(function(x){ return x.type===t; })[0] || {}; }
+
+  /* ---------------- render ---------------- */
+  function render(){
+    var S = FN[SELI], C = FN[CMPI], R = RS[SELI], P = cmpCompute(CMPI, SELI);
+    document.getElementById("rangeLabel").innerHTML = U.dateLabel(S.start)+" &ndash; "+U.dateLabel(S.end)+' &middot; compared with <b>'+esc(C.label)+'</b>';
+    var notes=[];
+    if(S.partial) notes.push('<b>'+esc(S.label)+' is still running.</b> It is compared on rates (per 1,000 orders, % of audits), so the comparison is fair, but numbers will move as days are added.');
+    if(R.audit.incomplete || P.audit.incomplete) notes.push('<b>Audit data is incomplete</b> for '+(R.audit.incomplete?esc(S.label):esc(C.label))+' (an audit sheet did not load), so audit comparisons may be off.');
+    if(R.noOrders) notes.push('<b>No order data yet for this fortnight</b>, so ticket rates and the score can&rsquo;t be worked out yet. Audit numbers are shown in full.');
+    document.getElementById("note").innerHTML = notes.map(function(n){ return '<div class="note">'+n+'</div>'; }).join("");
+    var h = '';
+    h += topSection(R, P, S, C);
+    h += storySection(R, P, S, C);
+    h += allTable();
+    h += projectSection();
+    h += impactTable();
+    document.getElementById("content").innerHTML = h;
+    wire();
+  }
+
+  /* 01 headline tiles + fortnight trend */
+  function topSection(R, P, S, C){
+    var A=R.audit, PA=P.audit, D=R.deductions, PD=P.deductions;
+    function tile(k, v, sub, c){ return '<div class="fn-tile"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+sub+'</div><div class="c">'+c+' <span style="color:var(--ink-soft)">vs '+esc(C.short)+'</span></div></div>'; }
+    var t = '';
+    t += tile("Score", f1(R.overall), '<span class="rag '+R.rag+'" style="font-size:10.5px">'+(R.rag==="green"?"On track":R.rag==="amber"?"Watch":"Action needed")+'</span>', delta(R.overall, P.overall, 1, true));
+    t += tile("Critical errors", fi(A.zero), f1(D.critical.rate,2)+'% of '+fi(A.scored)+' scored', delta(D.critical.rate, PD.critical.rate, 2, false, ' pp'));
+    t += tile("Avg audit score", f1(A.score)+'%', 'all scored audits', delta(A.score, PA.score, 1, true, ' pp'));
+    t += tile("Audits done", fi(A.audits), 'coverage '+(A.coverage!=null?f1(A.coverage,2)+'%':'—'), delta(A.audits, PA.audits, 0, true));
+    t += tile("Audit misses", '&minus;'+f1(D.others.pts), 'passed audits avg '+f1(A.nonZeroAvg)+'%', delta(D.others.pts, PD.others.pts, 1, false, ' pts'));
+    t += tile("High / 1k orders", f1(D.high.rate,2), fi(R.tickets.high)+' tickets', delta(D.high.rate, PD.high.rate, 2, false));
+    t += tile("Medium / 1k orders", f1(D.medium.rate,2), fi(R.tickets.medium)+' tickets', delta(D.medium.rate, PD.medium.rate, 2, false));
+    t += tile("Points lost", f1(D.total), 'of 100', delta(D.total, PD.total, 1, false));
+    return '<div class="section-label"><span class="n">01</span>'+esc(S.label)+' at a glance</div><div class="fn-top"><div class="fn-tiles">'+t+'</div>'+
+      '<div class="panel fn-chart"><div class="st-ct" style="margin-bottom:6px">Score by fortnight<span>since Aug 2026 &middot; click a point to open that fortnight</span></div>'+trendSvg()+'</div></div>';
+  }
+  function trendSvg(){
+    var pts = FN.map(function(f,i){ return {i:i, v:RS[i].overall, inc:RS[i].audit.incomplete}; }).filter(function(p){ return p.v!=null; });
+    if(!pts.length) return '<div class="empty">No data.</div>';
+    var W=560, H=240, L=32, Rm=12, T=16, B=34, lo=Math.min(50, Math.floor(Math.min.apply(null, pts.map(function(p){ return p.v; }))/10)*10), hi=100, G=CC.CFG.RAG;
+    function X(k){ return L + (pts.length===1 ? (W-L-Rm)/2 : k*(W-L-Rm)/(pts.length-1)); }
+    function Y(v){ return T + (hi-Math.max(lo,Math.min(hi,v)))/(hi-lo)*(H-T-B); }
+    var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Score by fortnight">';
+    s+='<rect x="'+L+'" y="'+Y(hi)+'" width="'+(W-L-Rm)+'" height="'+(Y(G.green)-Y(hi))+'" fill="var(--band-green)" opacity=".08"/>';
+    s+='<rect x="'+L+'" y="'+Y(G.green)+'" width="'+(W-L-Rm)+'" height="'+(Y(G.amber)-Y(G.green))+'" fill="var(--band-amber)" opacity=".10"/>';
+    s+='<rect x="'+L+'" y="'+Y(G.amber)+'" width="'+(W-L-Rm)+'" height="'+(Y(lo)-Y(G.amber))+'" fill="var(--band-red)" opacity=".07"/>';
+    var ticks=[]; for(var t=lo;t<=hi;t+=10) ticks.push(t);
+    s+='<g class="grid">'+ticks.map(function(t){ return '<line x1="'+L+'" x2="'+(W-Rm)+'" y1="'+Y(t)+'" y2="'+Y(t)+'"/>'; }).join("")+'</g>';
+    s+=ticks.map(function(t){ return '<text x="'+(L-6)+'" y="'+(Y(t)+3.5)+'" text-anchor="end">'+t+'</text>'; }).join("");
+    s+='<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="'+pts.map(function(p,k){ return X(k).toFixed(1)+','+Y(p.v).toFixed(1); }).join(" ")+'"/>';
+    pts.forEach(function(p,k){ var f=FN[p.i], sel=p.i===SELI, cm=p.i===CMPI;
+      s+='<g class="fnpt" data-i="'+p.i+'" style="cursor:pointer"><title>'+esc(f.label)+': '+f1(p.v)+'</title><circle cx="'+X(k).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="'+(sel?6:4.5)+'" fill="'+(sel?'var(--accent)':cm?'var(--surface)':'var(--accent)')+'" stroke="'+(cm?'var(--accent)':'var(--surface)')+'" stroke-width="2"'+(p.inc?' stroke-dasharray="2 2"':'')+'/>'+
+        ((sel||cm)?'<text x="'+X(k).toFixed(1)+'" y="'+(Y(p.v)-10).toFixed(1)+'" text-anchor="middle" style="fill:var(--ink);font-weight:600">'+f1(p.v)+'</text>':'')+'</g>';
+      if(k%2===0 || pts.length<=10) s+='<text x="'+X(k).toFixed(1)+'" y="'+(H-B+16)+'" text-anchor="middle">'+esc(f.key.replace(" H1","·1").replace(" H2","·2"))+'</text>';
+    });
+    s+='<text x="'+L+'" y="'+(H-4)+'">·1 = 1–'+(SPLIT-1)+' &nbsp; ·2 = '+SPLIT+'–end &nbsp; filled = selected &nbsp; hollow = compared with</text>';
+    return s+'</svg>';
+  }
+
+  /* 02 the story between the two fortnights (same format as the Scorecard) */
+  function storySection(lr, fr, S, C){
+    var fm = C.short, lm = S.short;
+    var good = [], bad = [], ctx = [];
+    function add(list, cls, title, html){ list.push({cls:cls, title:title, html:html}); }
+    var h = '<div class="section-label"><span class="n">02</span>What changed &middot; '+esc(C.label)+' &rarr; '+esc(S.label)+'</div>';
+    if(lr.overall==null || fr.overall==null){ return h+'<div class="panel empty">Not enough data in one of the two fortnights to compare.</div>'; }
+    var net = lr.overall - fr.overall;
+    var contrib = KEYS.map(function(k){ return {k:k, g:gain(k, fr, lr)}; }).sort(function(a,b){ return b.g-a.g; });
+    var up = contrib.filter(function(c){ return c.g>=0.05; }), down = contrib.filter(function(c){ return c.g<=-0.05; }).reverse();
+    var headline = 'The score '+(net>=0?'rose':'fell')+' <b>'+f1(Math.abs(net))+'</b> points, from <b>'+f1(fr.overall)+'</b> in '+esc(fm)+' to <b>'+f1(lr.overall)+'</b> in '+esc(lm)+
+      (up.length ? ', driven by '+up.slice(0,2).map(function(c){ return 'fewer '+NM[c.k].toLowerCase()+' (<span class="st-g">'+sg(c.g)+'</span>)'; }).join(' and ') : '')+
+      (down.length ? (up.length?', held back by ':', mainly from ')+down.slice(0,2).map(function(c){ return 'more '+NM[c.k].toLowerCase()+' (<span class="st-b">'+sg(c.g)+'</span>)'; }).join(' and ') : '')+'.';
+    /* path: the last 6 fortnights up to the selected one */
+    var from = Math.max(0, SELI-5), path='';
+    for(var i=from;i<=SELI;i++){ var v=RS[i].overall; if(v==null) continue; var pv = i>from ? RS[i-1].overall : null;
+      path += (pv!=null ? '<span class="st-step '+(v>=pv?'st-g':'st-b')+'">'+sg(v-pv)+' &rarr;</span>' : '')+'<span class="st-chip"><small>'+esc(FN[i].key)+'</small><b>'+f1(v)+'</b></span>'; }
+    var maxG = Math.max.apply(null, contrib.map(function(c){ return Math.abs(c.g); }).concat([0.1]));
+    var bars = contrib.map(function(c){ var w = Math.abs(c.g)/maxG*50;
+      return '<div class="st-bar"><span class="st-bl">'+NM[c.k]+'<small>'+f1(fr.deductions[c.k].pts)+' &rarr; '+f1(lr.deductions[c.k].pts)+' pts lost</small></span><span class="st-track"><i class="'+(c.g>=0?'pos':'neg')+'" style="width:'+w.toFixed(1)+'%"></i></span><b class="'+(c.g>=0?'st-g':'st-b')+'">'+sg(c.g)+'</b></div>'; }).join('');
+
+    /* critical errors */
+    var fa = fr.audit, la = lr.audit, cg = gain("critical", fr, lr);
+    var pz = AUD_TYPES.map(function(t){ var a=proj(fr,t), b=proj(lr,t); return {t:t, a:a.zero||0, b:b.zero||0}; }).filter(function(x){ return x.a||x.b; }).sort(function(x,y){ return Math.abs(y.a-y.b)-Math.abs(x.a-x.b); });
+    add(Math.abs(cg)<0.05?ctx:(cg>0?good:bad), cg>=0?'':'crit', 'Critical errors', 'Zero-score audits <b>'+fi(fa.zero)+'</b> of '+fi(fa.scored)+' ('+f1(fr.deductions.critical.rate,2)+'%) &rarr; <b>'+fi(la.zero)+'</b> of '+fi(la.scored)+' ('+f1(lr.deductions.critical.rate,2)+'%), '+(cg>=0?'worth':'costing')+' <b>'+f1(Math.abs(cg))+'</b> points (&times;6). '+pz.slice(0,3).map(function(x){ return esc(x.t)+' '+fi(x.a)+' &rarr; '+fi(x.b); }).join(', ')+'.');
+    /* audit misses */
+    var og = gain("others", fr, lr);
+    add(Math.abs(og)<0.05?ctx:(og>0?good:bad), og>=0?'':'warn', 'Audit misses', 'Audits that scored above zero averaged '+f1(fa.nonZeroAvg)+'% &rarr; '+f1(la.nonZeroAvg)+'% (<b>'+sg(og)+'</b> to the score, &times;1).');
+    /* each audit type: average score and critical errors */
+    AUD_TYPES.forEach(function(t){ var a=proj(fr,t), b=proj(lr,t); if(a.avg==null || b.avg==null) return;
+      var d=b.avg-a.avg, dz=(b.scored?b.zero/b.scored*100:0)-(a.scored?a.zero/a.scored*100:0);
+      if(Math.abs(d)<0.3 && Math.abs(dz)<0.1) return;
+      var better = d>=0 && dz<=0.05, worse = d<0 && dz>=-0.05;
+      add(better?good:(worse?bad:ctx), better?'':(worse?'warn':''), esc(t)+' audits', 'Average audit score '+f1(a.avg)+'% &rarr; <b>'+f1(b.avg)+'%</b> ('+sg(d)+' pp) on '+fi(a.audits)+' &rarr; '+fi(b.audits)+' audits; critical errors '+fi(a.zero)+' &rarr; '+fi(b.zero)+(b.passPct!=null?'; '+f1(b.passPct,0)+'% scored 90% or more':'')+'.');
+    });
+    /* tickets */
+    function ticketPoint(k, rateKey, cntKey, w){
+      var g = gain(k, fr, lr);
+      var ls = lr.tickets.lines.map(function(b){ var a=line(fr,b.key); return {lbl:b.label, a:a[rateKey], b:b[rateKey], na:a[cntKey]||0, nb:b[cntKey]||0}; })
+        .filter(function(x){ return x.a!=null && x.b!=null; }).sort(function(x,y){ return (y.b-y.a)-(x.b-x.a); });
+      var worst = ls[0], best = ls[ls.length-1];
+      var txt = 'Average '+f1(fr.deductions[k].rate,2)+' &rarr; '+f1(lr.deductions[k].rate,2)+' per 1,000 orders (<b>'+sg(g)+'</b> to the score, &times;'+w+'). ';
+      if(worst && worst.b>worst.a) txt += esc(worst.lbl)+' rose '+f1(worst.a,2)+' &rarr; '+f1(worst.b,2)+' ('+fi(worst.na)+' &rarr; '+fi(worst.nb)+' tickets)';
+      if(best && best!==worst && best.b<best.a) txt += (worst && worst.b>worst.a ? '; ' : '')+esc(best.lbl)+' improved '+f1(best.a,2)+' &rarr; '+f1(best.b,2);
+      add(Math.abs(g)<0.05?ctx:(g>0?good:bad), g>=0?'':(g<-1.5?'crit':'warn'), NM[k], txt+'.');
+    }
+    if(!lr.noOrders && !fr.noOrders){ ticketPoint("high", "highPer1k", "high", CC.CFG.D_HIGH); ticketPoint("medium", "medPer1k", "medium", CC.CFG.D_MEDIUM); }
+    /* top High ticket */
+    function topHigh(r){ var all=[]; r.tickets.lines.forEach(function(b){ b.catList.forEach(function(c){ if(c.sev==="High") all.push({bu:b.label, key:b.key, cat:c.cat, n:c.n}); }); }); return all.sort(function(a,b){ return b.n-a.n; }); }
+    var th = topHigh(lr)[0];
+    if(th){ var thf = topHigh(fr).filter(function(x){ return x.cat===th.cat && x.key===th.key; })[0] || {n:0};
+      var lo = line(lr, th.key).orders, fo = line(fr, th.key).orders, ra = fo ? thf.n/fo*1000 : null, rb = lo ? th.n/lo*1000 : null, ok=(ra!=null&&rb!=null&&rb<=ra);
+      add(ok?good:bad, ok?'':'warn', 'Top High ticket', '<b>'+esc(th.cat)+'</b> ('+esc(th.bu)+'): '+fi(thf.n)+' &rarr; '+fi(th.n)+' tickets'+(ra!=null&&rb!=null ? ' ('+f1(ra,2)+' &rarr; '+f1(rb,2)+' per 1,000 orders)' : '')+'.'); }
+    /* context: business lines, volumes, coverage */
+    BU_ORDER.forEach(function(k){ var a=fr.bu[k], b=lr.bu[k]; if(a.score==null||b.score==null) return;
+      var drv = KEYS.map(function(kk){ return {k:kk, g:(a.ded[kk].pts||0)-(b.ded[kk].pts||0)}; }).sort(function(x,y){ return Math.abs(y.g)-Math.abs(x.g); })[0];
+      add(ctx, b.score>=a.score?'':'warn', esc(b.label)+' line', 'Score <b>'+f1(a.score)+' &rarr; '+f1(b.score)+'</b> ('+sg(b.score-a.score)+'), mainly '+NM[drv.k].toLowerCase()+' ('+sg(drv.g)+').'); });
+    var ov = lr.tickets.lines.map(function(b){ var a=line(fr,b.key).orders||0; return {lbl:b.label, a:a, b:b.orders||0, d:a?(b.orders-a)/a*100:null}; }).filter(function(x){ return x.d!=null; });
+    if(ov.length) add(ctx, '', 'Order volumes', ov.map(function(x){ return esc(x.lbl)+' '+fi(x.a)+' &rarr; '+fi(x.b)+' ('+sg(x.d,0)+'%)'; }).join(', ')+'.'+(S.partial||C.partial?' A fortnight still running has fewer days, so compare the rates, not the counts.':''));
+    add(ctx, '', 'Audit volume', fi(fa.audits)+' &rarr; '+fi(la.audits)+' audits'+(la.coverage!=null ? '; coverage '+(fa.coverage!=null?f1(fa.coverage,2)+'% &rarr; ':'')+f1(la.coverage,2)+'% of consults (target '+CC.CFG.COVERAGE_TARGET_LOW+'&ndash;'+CC.CFG.COVERAGE_TARGET_HIGH+'%)' : '')+'.');
+    /* where the next points are */
+    var nx = KEYS.slice().sort(function(a,b){ return (lr.deductions[b].pts||0)-(lr.deductions[a].pts||0); });
+    add(ctx, 'crit', 'Where the next points are', 'In '+esc(lm)+' the largest losses are '+NM[nx[0]].toLowerCase()+' (&minus;'+f1(lr.deductions[nx[0]].pts)+') and '+NM[nx[1]].toLowerCase()+' (&minus;'+f1(lr.deductions[nx[1]].pts)+'). Halving the first adds about '+f1((lr.deductions[nx[0]].pts||0)/2)+' points.');
+
+    var no = 1;
+    function card(title, sub, cls, list, empty){
+      return '<div class="panel st-card '+cls+'"><div class="st-ct">'+title+'<span>'+sub+'</span></div>'+(list.length ? '<ul class="points">'+list.map(function(x){
+        return '<li class="'+x.cls+'"><span class="ic">'+(no++)+'</span><span><b class="st-t">'+x.title+'</b> '+x.html+'</span></li>'; }).join('')+'</ul>' : '<div class="empty" style="font-size:12.5px">'+empty+'</div>')+'</div>';
+    }
+    h += '<div class="panel st-hero"><div><div class="st-head">'+headline+'</div><div class="st-path">'+path+'</div></div><div><div class="st-ct" style="margin-bottom:8px">What each parameter did to the score<span>'+esc(fm)+' &rarr; '+esc(lm)+'</span></div>'+bars+'</div></div>';
+    h += '<div class="st-grid">'+card('What improved', 'points won back', 'st-good', good, 'Nothing improved between these two fortnights.')+
+      card('What got worse', 'points given away', 'st-bad', bad, 'Nothing got worse between these two fortnights.')+
+      card('Context', 'lines, volumes, coverage', 'st-ctx', ctx, '')+'</div>';
+    return h;
+  }
+
+  /* 03 every fortnight, every parameter */
+  function allTable(){
+    var cols = [
+      ["Score", function(r){ return r.overall; }, 1, true, ""],
+      ["Critical errors %", function(r){ return r.deductions.critical.rate; }, 2, false, "", function(r){ return fi(r.audit.zero)+' of '+fi(r.audit.scored); }],
+      ["Avg audit score %", function(r){ return r.audit.score; }, 1, true, ""],
+      ["Audit misses (pts)", function(r){ return r.deductions.others.pts; }, 1, false, ""],
+      ["High / 1k orders", function(r){ return r.noOrders?null:r.deductions.high.rate; }, 2, false, ""],
+      ["Medium / 1k orders", function(r){ return r.noOrders?null:r.deductions.medium.rate; }, 2, false, ""],
+      ["Audits", function(r){ return r.audit.audits; }, 0, true, ""],
+      ["Coverage %", function(r){ return r.audit.coverage; }, 2, true, ""],
+      ["Pharmacy", function(r){ return r.bu.pharma.score; }, 1, true, ""],
+      ["Consult", function(r){ return r.bu.consult.score; }, 1, true, ""],
+      ["Diagnostics", function(r){ return r.bu.diagnostics.score; }, 1, true, ""]
+    ];
+    var head = '<tr><th>Fortnight</th>'+cols.map(function(c){ return '<th class="num">'+c[0]+'</th>'; }).join("")+'</tr>';
+    var body = '';
+    for(var i=FN.length-1;i>=0;i--){ var r=RS[i], pr=i?RS[i-1]:null;
+      body += '<tr data-i="'+i+'" class="'+(i===SELI?'sel':(i===CMPI?'cmp':''))+'"><td><b>'+esc(FN[i].short)+'</b> '+(FN[i].start.slice(0,4))+(r.audit.incomplete?' *':'')+(i===SELI?'<span class="tag s">selected</span>':(i===CMPI?'<span class="tag c">compared</span>':''))+'</td>'+
+        cols.map(function(c){ var v=c[1](r), pv=pr?c[1](pr):null;
+          var show = v==null ? '&mdash;' : (c[2]===0 ? fi(v) : f1(v,c[2]));
+          if(c[0]==="Score" && v!=null) show = '<span class="rag '+r.rag+'" style="font-size:11px">'+show+'</span>';
+          return '<td class="num tnum"'+(c[5]?' title="'+c[5](r)+'"':'')+'>'+show+(pr?'<span class="d">'+delta(v,pv,c[2]||0,c[3])+'</span>':'')+'</td>'; }).join("")+'</tr>'; }
+    return '<div class="section-label" style="margin-top:30px"><span class="n">03</span>Every fortnight since Aug 2026 &middot; all parameters</div><div class="panel"><div class="tbl-wrap"><table class="fn-tbl"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'+
+      '<div class="legend" style="margin-top:8px"><span>Newest first. The small arrow under each number is the change from the fortnight before: green = better, red = worse (for errors, tickets and points lost, down is green). Click a row to make it the selected fortnight (compared with the one before it). * = audit data incomplete. A fortnight still running is marked * after its dates.</span></div></div>';
+  }
+
+  /* 04 audit detail by audit type */
+  var PROJ_SEL = "PDS";
+  function projectSection(){
+    var chips = AUD_TYPES.concat(["PDS Cancellation"]).map(function(t){ return '<button type="button" class="chip'+(t===PROJ_SEL?' on':'')+'" data-proj="'+esc(t)+'">'+esc(t)+'</button>'; }).join("");
+    var cancel = PROJ_SEL==="PDS Cancellation";
+    var head = '<tr><th>Fortnight</th><th class="num">Audits</th>'+(cancel?'':'<th class="num">Scored</th><th class="num">Critical errors</th><th class="num">Critical %</th><th class="num">Avg score %</th><th class="num">Scored 90%+</th>')+'<th class="num">Consults (D&minus;1)</th><th class="num">Coverage %</th></tr>';
+    var body='';
+    for(var i=FN.length-1;i>=0;i--){ var b=proj(RS[i],PROJ_SEL), pb=i?proj(RS[i-1],PROJ_SEL):null;
+      function c(v, pv, d, hb){ return '<td class="num tnum">'+(v==null?'&mdash;':(d===0?fi(v):f1(v,d)))+(pb?'<span class="d">'+delta(v,pv,d,hb)+'</span>':'')+'</td>'; }
+      var zp = b.scored ? b.zero/b.scored*100 : null, pzp = pb && pb.scored ? pb.zero/pb.scored*100 : null;
+      body += '<tr data-i="'+i+'" class="'+(i===SELI?'sel':(i===CMPI?'cmp':''))+'"><td><b>'+esc(FN[i].short)+'</b> '+FN[i].start.slice(0,4)+'</td>'+c(b.audits, pb&&pb.audits, 0, true)+
+        (cancel?'':c(b.scored, pb&&pb.scored, 0, true)+c(b.zero, pb&&pb.zero, 0, false)+c(zp, pzp, 2, false)+c(b.avg, pb&&pb.avg, 1, true)+c(b.passPct, pb&&pb.passPct, 1, true))+
+        c(b.consults, pb&&pb.consults, 0, true)+c(b.coverage, pb&&pb.coverage, 2, true)+'</tr>'; }
+    return '<div class="section-label" style="margin-top:30px"><span class="n">04</span>Audit detail by audit type &middot; fortnight by fortnight</div><div class="panel"><div class="pchips">'+chips+'</div>'+
+      '<div class="tbl-wrap"><table class="fn-tbl"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'+
+      '<div class="legend" style="margin-top:8px"><span>Critical error = an audit scored 0%. Scored 90%+ = share of scored audits at 90% or above. Coverage = audits &divide; completed consults of the same type, one day earlier (D&minus;1). PDS Cancellation audits are reviews (genuine / not genuine) and carry no score.</span></div></div>';
+  }
+
+  /* 05 points lost inside each business line */
+  function impactTable(){
+    var COLS = {pharma:["critical","others","tickets"], consult:["critical","others","tickets"], diagnostics:["tickets"]};
+    var CN = {critical:"Critical errors", others:"Audit misses", tickets:"Tickets"};
+    var LBL = {pharma:"Pharmacy", consult:"Consult", diagnostics:"Diagnostics"};
+    function val(r, k, c){ var d = r.bu[k].ded; if(c==="tickets"){ if(r.noOrders) return null; var hp=d.high.pts, mp=d.medium.pts; return (hp==null && mp==null) ? null : (hp||0)+(mp||0); } return d[c].pts; }
+    var head1 = '<tr><th rowspan="2">Fortnight</th>'+BU_ORDER.map(function(k){ return '<th class="num" colspan="'+COLS[k].length+'" style="text-align:center">'+LBL[k]+'</th>'; }).join("")+'</tr>';
+    var head2 = '<tr>'+BU_ORDER.map(function(k){ return COLS[k].map(function(c){ return '<th class="num">'+CN[c]+'</th>'; }).join(""); }).join("")+'</tr>';
+    var body='';
+    for(var i=FN.length-1;i>=0;i--){ var r=RS[i], pr=i?RS[i-1]:null;
+      body += '<tr data-i="'+i+'" class="'+(i===SELI?'sel':(i===CMPI?'cmp':''))+'"><td><b>'+esc(FN[i].short)+'</b> '+FN[i].start.slice(0,4)+'</td>'+BU_ORDER.map(function(k){ return COLS[k].map(function(c){ var v=val(r,k,c), pv=pr?val(pr,k,c):null;
+        return '<td class="num tnum">'+(v==null?'&mdash;':'&minus;'+f1(v))+(pr?'<span class="d">'+delta(v,pv,1,false)+'</span>':'')+'</td>'; }).join(""); }).join("")+'</tr>'; }
+    return '<div class="section-label" style="margin-top:30px"><span class="n">05</span>Inside each business line &middot; points lost by fortnight</div><div class="panel"><div class="tbl-wrap"><table class="fn-tbl"><thead>'+head1+head2+'</thead><tbody>'+body+'</tbody></table></div>'+
+      '<div class="legend" style="margin-top:8px"><span>Points each line loses to critical errors (&times;6), audit misses (&times;1) and tickets (High per 1,000 orders &times;4 + Medium &times;2). Green &#9660; = fewer points lost than the fortnight before.</span></div></div>';
+  }
+
+  function wire(){
+    Array.prototype.forEach.call(document.querySelectorAll(".fn-tbl tbody tr[data-i]"), function(tr){ tr.addEventListener("click", function(){ pick(+tr.dataset.i); }); });
+    Array.prototype.forEach.call(document.querySelectorAll(".fnpt"), function(g){ g.addEventListener("click", function(){ pick(+g.dataset.i); }); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-proj]"), function(b){ b.addEventListener("click", function(){ PROJ_SEL=b.dataset.proj; var y=window.scrollY; render(); window.scrollTo(0,y); }); });
+  }
+  function pick(i){ if(i<1) return; SELI=i; CMPI=i-1; fillSelects(); var y=window.scrollY; render(); window.scrollTo(0,y); }
+  function fillSelects(){
+    var o=''; for(var i=FN.length-1;i>=1;i--) o+='<option value="'+i+'"'+(i===SELI?' selected':'')+'>'+esc(FN[i].label)+'</option>';
+    document.getElementById("fnSel").innerHTML=o;
+    var c=''; for(var j=FN.length-1;j>=0;j--) if(j!==SELI) c+='<option value="'+j+'"'+(j===CMPI?' selected':'')+'>'+esc(FN[j].label)+(j===SELI-1?' (fortnight before)':'')+'</option>';
+    document.getElementById("fnCmp").innerHTML=c;
+  }
+
+  function setStatus(){
+    var st = DATA.status, bad = Object.keys(st).filter(function(k){ return st[k]!=="ok"; });
+    var chip=document.getElementById("status"), pend=DATA.auditPending||[], fail=DATA.auditFailed||[];
+    chip.className = "status-chip"+(pend.length?" off":(bad.length?" warn":""));
+    document.getElementById("statusText").textContent = pend.length ? "Live · loading "+pend.join(" & ")+" audits…" : fail.length ? "Partially live · "+fail.join(" & ")+" audits not read" : (bad.length ? "Partially live" : "Live from Google Sheets");
+    chip.title = Object.keys(st).map(function(k){ return k+": "+st[k]; }).join("\n");
+    document.getElementById("through").textContent = U.dateLabel(DATA.through)+(DATA.ordersThrough&&DATA.ordersThrough<DATA.through?" · orders to "+U.dateLabel(DATA.ordersThrough):"");
+  }
+  var wired=false;
+  function onData(d){
+    DATA=d; setStatus(); FN=fortnights(d);
+    if(FN.length<2){ document.getElementById("content").innerHTML='<div class="panel empty">Not enough data yet for two fortnights.</div>'; return; }
+    RS=FN.map(function(f){ return CC.compute(DATA, f.start, f.end); });
+    if(SELI<0 || SELI>=FN.length){ var lastFull=-1; for(var i=FN.length-1;i>=1;i--){ if(!FN[i].partial && RS[i].overall!=null){ lastFull=i; break; } } SELI = lastFull>0 ? lastFull : FN.length-1; CMPI=SELI-1; }
+    fillSelects();
+    if(!wired){ wired=true;
+      document.getElementById("fnSel").addEventListener("change", function(){ SELI=+this.value; CMPI=SELI-1; fillSelects(); render(); });
+      document.getElementById("fnCmp").addEventListener("change", function(){ CMPI=+this.value; render(); });
+      var sp=document.getElementById("fnSplit"); sp.value=SPLIT;
+      sp.addEventListener("change", function(){ var v=Math.round(+sp.value); if(!(v>=2 && v<=28)){ sp.value=SPLIT; return; }
+        SPLIT=v; try{ localStorage.setItem("fn_split", String(v)); }catch(e){} SELI=-1; onData(DATA); });
+    }
+    render();
+  }
+  CC.load(onData).then(onData).catch(function(e){ if(DATA) return; document.getElementById("content").innerHTML='<div class="panel empty">Could not load data: '+esc(e&&e.message||e)+'</div>'; });
+})();
+</script>
+</body>
+</html>

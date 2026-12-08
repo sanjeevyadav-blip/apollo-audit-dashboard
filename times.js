@@ -136,9 +136,9 @@
   }
 
   UI.page({
-    navHtml: window.__AUDIT_NAV__, pageLabel: "Page 8 · Ticket Times.",
+    navHtml: window.__AUDIT_NAV__, pageLabel: "Page 9 · Ticket Times.",
     title: "Ticket Times · first response and resolution",
-    subtitle: "Page 8 &middot; how fast patient tickets are answered and closed, by business line, severity and category",
+    subtitle: "Page 9 &middot; how fast patient tickets are answered and closed, by business line, severity and category",
     intro: "First response time (FRT) is how long a patient waits for the first reply; resolution time is how long until the ticket is closed. Targets: <b>High</b> &mdash; first reply within <b>"+SLA.High.frt+"h</b>, closed within <b>"+SLA.High.res+"h</b>; <b>Medium</b> &mdash; first reply within <b>"+SLA.Medium.frt+"h</b>, closed within <b>"+SLA.Medium.res+"h</b>.",
     usesAudits: false,
     render: function(c){
