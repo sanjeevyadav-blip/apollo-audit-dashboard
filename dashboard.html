@@ -470,7 +470,7 @@
             <th class="num sortable" data-sort="avgScore">Avg Score<span class="sort-arrow" data-arrow="avgScore"></span></th>
             <th class="num sortable" data-sort="critical" title="Audits that scored 0% (a critical error)">Critical Errors<span class="sort-arrow" data-arrow="critical"></span></th>
             <th class="num sortable" data-sort="orders">Orders<span class="sort-arrow" data-arrow="orders"></span></th>
-            <th class="num sortable" data-sort="loginHrs" title="Effective login hours (PDS System Supply → Effective_Hour), same D-1 window as Orders. PDS and PDS- Mounjaro only.">Login Hrs<span class="sort-arrow" data-arrow="loginHrs"></span></th>
+            <th class="num sortable" data-sort="loginHrs" title="Effective login hours (Mongodb sheet → effectiveLoginMinute, summed per doctor), same D-1 window as Orders. PDS and PDS- Mounjaro only. Login data is complete from 8 Nov 2026.">Login Hrs<span class="sort-arrow" data-arrow="loginHrs"></span></th>
             <th class="num sortable" data-sort="fulfillPct" title="Completed consults ÷ Total consults (Completed + Cancelled + Pending)">Fulfillment %<span class="sort-arrow" data-arrow="fulfillPct"></span></th>
             <th class="num sortable" data-sort="auditPct">Audit %<span class="sort-arrow" data-arrow="auditPct"></span></th>
           </tr></thead>
@@ -3265,25 +3265,25 @@
     return sums;
   }
 
-  /* ---------- Login hours (PDS System Supply) ----------
-     The live "PDS System Supply (Live - 15M)" workbook is too heavy for Google to serve (gviz, Sheets API and
-     IMPORTRANGE all time out), so its numbers come through a small companion sheet:
-       LoginDaily — email | date (YYYY-MM-DD) | minutes   (one row per doctor per day, effective login minutes)
-       Doctors    — DoctorName | Doctorid | Mail Id | DoctorType   (pds_doctors: links Dr ID / name to email) */
-  var FILE_LOGIN = "1vIZ-sIvDExXL8euub4Rh6opkHjqR5ANwuO5yeFFJzVo";
-  state.loginRows = null; state.loginDoctors = null;
+  /* ---------- Login hours ----------
+     Effective login minutes come from the "Mongodb" sheet (tab "data": EMAIL_ID | STARTED_Date | effectiveLoginMinute,
+     one row per login session), summed per doctor e-mail per day by a gviz group-by so only the totals travel.
+     The doctor list (DoctorName | Doctorid | Mail Id | DoctorType, from pds_doctors) still comes from the small
+     companion sheet's "Doctors" tab and links Dr ID / name to the login e-mail. */
+  var FILE_LOGIN = "1vIZ-sIvDExXL8euub4Rh6opkHjqR5ANwuO5yeFFJzVo";       /* Doctors tab */
+  var FILE_LOGIN_DATA = "1ivTHTQCAhfpVXAmKINhWGdgLuREBsCEG8lD1YooRVLI";  /* Mongodb → data */
+  state.loginRows = null; state.loginDoctors = null; state.loginFrom = null;
   function loadLoginLive(){
-    function csv(sheet){ return sheetFetch("https://docs.google.com/spreadsheets/d/" + FILE_LOGIN + "/gviz/tq?tqx=out:csv&sheet=" + encodeURIComponent(sheet) + "&_ts=" + Date.now(), {cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.text(); }).then(parseCSV); }
-    return Promise.all([csv("LoginDaily"), csv("Doctors")]).then(function(res){
-      var L = res[0], D = res[1], rows = [], byId = {}, byName = {};
-      var h = (L[0]||[]).map(function(x){ return String(x).trim().toLowerCase(); });
-      var ie = h.indexOf("email"), idt = h.indexOf("date"), im = h.indexOf("minutes");
-      if(ie<0) ie=0; if(idt<0) idt=1; if(im<0) im=2;
+    function get(url){ return sheetFetch(url + "&_ts=" + Date.now(), {cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.text(); }).then(parseCSV); }
+    var dataUrl = "https://docs.google.com/spreadsheets/d/" + FILE_LOGIN_DATA + "/gviz/tq?tqx=out:csv&gid=0&tq=" + encodeURIComponent("select A, B, sum(C) where A is not null and C is not null group by A, B");
+    var docUrl  = "https://docs.google.com/spreadsheets/d/" + FILE_LOGIN + "/gviz/tq?tqx=out:csv&sheet=" + encodeURIComponent("Doctors");
+    return Promise.all([get(dataUrl), get(docUrl)]).then(function(res){
+      var L = res[0], D = res[1], rows = [], byId = {}, byName = {}, from = null;
       for(var i=1;i<L.length;i++){
         var r=L[i]; if(!r) continue;
-        var em=String(r[ie]||"").trim().toLowerCase(), dt=String(r[idt]||"").trim(), mn=parseFloat(String(r[im]||"").replace(/,/g,""));
-        var iso = /^\d{4}-\d{2}-\d{2}/.test(dt) ? dt.slice(0,10) : (parseFlexMDY(dt) || parseDateMDY(dt));
-        if(em && iso && !isNaN(mn)) rows.push([iso, em, mn]);
+        var em=String(r[0]||"").trim().toLowerCase(), dt=String(r[1]||"").trim(), mn=parseFloat(String(r[2]||"").replace(/,/g,""));
+        var m=dt.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/), iso = m ? m[1]+"-"+(m[2].length<2?"0":"")+m[2]+"-"+(m[3].length<2?"0":"")+m[3] : (parseFlexMDY(dt) || parseDateMDY(dt));
+        if(em && iso && !isNaN(mn)){ rows.push([iso, em, mn]); if(!from || iso<from) from=iso; }
       }
       var dh = (D[0]||[]).map(function(x){ return String(x).trim().toLowerCase(); });
       var cN = dh.indexOf("doctorname"), cI = dh.indexOf("doctorid"), cM = dh.indexOf("mail id");
@@ -3293,7 +3293,7 @@
         var id=String(q[cI]||"").trim(); if(id) byId[id]=mail;
         var nk=normalizeDoctorKey(String(q[cN]||"")); if(nk && !byName[nk]) byName[nk]=mail;
       }
-      return {rows: rows, byId: byId, byName: byName};
+      return {rows: rows, byId: byId, byName: byName, from: from};
     });
   }
   function aggregateLoginMinutes(rows, start, end){
@@ -3423,7 +3423,7 @@
     });
 
     loadLoginLive().then(function(res){
-      state.loginRows = res.rows; state.loginDoctors = {byId: res.byId, byName: res.byName};
+      state.loginRows = res.rows; state.loginDoctors = {byId: res.byId, byName: res.byName}; state.loginFrom = res.from;
       liveOK.login = true; lastError.login = null; render();
     }).catch(function(e){ liveOK.login = false; render(); });
 
