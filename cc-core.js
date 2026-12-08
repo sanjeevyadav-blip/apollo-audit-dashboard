@@ -89,7 +89,7 @@
   function arcCachePut(key, d){ return arcIdb().then(function(db){ try{ db.transaction("kv","readwrite").objectStore("kv").put({t:Date.now(), d:d}, key); }catch(e){} }).catch(function(){}); }
   function arcSeq(list, fn, failVal){ var out=[], p=Promise.resolve(); list.forEach(function(x,i){ p=p.then(function(){ /* a past sheet that doesn't answer in 45s counts as failed, so one slow file can't hold up the page */ return Promise.race([fn(x,i), new Promise(function(res){ setTimeout(function(){ res(failVal===undefined?null:failVal); }, 45000); })]); }).then(function(v){ out[i]=v; }); }); return p.then(function(){ return out; }); }
   /* past sheets are cached one by one (24 h), so one sheet that won't answer doesn't force the others to be re-read */
-  function loadArchiveOne(s){ var key="cc_v5|"+s.file+"|"+s.sheet;
+  function loadArchiveOne(s){ var key="cc_v7|"+s.file+"|"+s.sheet;
     return arcCacheGet(key).then(function(hit){ if(hit) return hit;
       return loadChecklist(s).then(function(x){ arcCachePut(key, x); return x; }); });
   }
@@ -124,6 +124,15 @@
     var s = String(raw||"").trim().replace(/\s+/g," ");
     return s.replace(/^(Dr|Dt)\.?\s+/i, function(m,p1){ return p1.charAt(0).toUpperCase()+p1.slice(1).toLowerCase()+". "; });
   }
+  /* "9:42:48 AM", "10/15/2026 10:17:13", "14:05" -> seconds since midnight (same rule as the Full Dashboard) */
+  function parseTimeAMPM(s){
+    var t=String(s||"").trim().replace(/^(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})[ T]+/, "");
+    var m=t.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(AM|PM)?$/i); if(!m) return null;
+    var h=parseInt(m[1],10), mi=parseInt(m[2],10), se=m[3]?parseInt(m[3],10):0, ap=m[4]?m[4].toUpperCase():"";
+    if(ap==="AM"){ if(h===12) h=0; } else if(ap==="PM"){ if(h!==12) h+=12; }
+    if(h>23||mi>59||se>59) return null; return h*3600+mi*60+se; }
+  /* audit minutes from start/end; null when missing or implausible (<=0 or >3h), like the Full Dashboard */
+  function auditMinutes(a, b){ var x=parseTimeAMPM(a), y=parseTimeAMPM(b); if(x===null||y===null) return null; var d=y-x; if(d<0) d+=86400; var m=d/60; return (m>0 && m<=180) ? m : null; }
   function parsePct(s){ var t=String(s||"").trim(); if(!t) return null; var n=parseFloat(t.replace("%","")); return isNaN(n)?null:n/100; }
   function colLetter(idx){ var n=idx+1,s=""; while(n>0){ var r=(n-1)%26; s=String.fromCharCode(65+r)+s; n=Math.floor((n-1)/26);} return s; }
   function findIdx(hdr, re){ for(var i=0;i<hdr.length;i++){ if(re.test(hdr[i])) return i; } return -1; }
@@ -217,14 +226,19 @@
     var base="sheet="+encodeURIComponent(src.sheet);
     return gvizCsv(src.file, base, "select * limit 1", src.headers).then(function(h){
       var hdr=fixHdr((h[0]||[]).map(function(x){ return String(x).trim(); }), src);
-      var ia=findIdx(hdr,/^date of audit$/i), iu=findIdx(hdr,/^auditor name$/i), is=findIdx(hdr,/^attained %$/i), it=findIdx(hdr,/^doctor type$/i);
+      var ia=findIdx(hdr,/^date of audit$/i), iu=findIdx(hdr,/^auditor name$/i), is=findIdx(hdr,/^attained %$/i), it=findIdx(hdr,/^doctor type$/i), ip=findIdx(hdr,/^date of appointment/i);
       if(ia<0||iu<0||is<0) throw new Error("columns not found in "+src.sheet);
-      var sel=[ia,iu,is].concat(it>=0?[it]:[]).map(colLetter).join(",");
+      var cols=[ia,iu,is].concat(it>=0?[it]:[]), pAt=-1; if(ip>=0){ pAt=cols.length; cols.push(ip); }
+      var ist=findIdx(hdr,/^audit start time/i), ien=findIdx(hdr,/^audit end time/i); if(ist<0) ist=iu+1; if(ien<0) ien=iu+2;
+      var sAt=cols.length; cols.push(ist); var eAt=cols.length; cols.push(ien);
+      var sel=cols.map(colLetter).join(",");
       return gvizCsv(src.file, base, "select "+sel, src.headers).then(function(rows){
-        var out=[];
+        var out=[], leads={};
         for(var i=1;i<rows.length;i++){ var r=rows[i]; if(!r) continue;
+          if(pAt>=0){ var pd=parseAnyDate(r[pAt]); if(pd) leads[pd]=(leads[pd]||0)+1; }   /* Total Lead: every row, by Date of Appointment */
           var d=parseAnyDate(r[0]), au=canonicalAuditorName(r[1]); if(!d||!au) continue;
-          out.push({type:src.type, date:d, score:parsePct(r[2]), dtype:(it>=0?(r[3]||"").trim():"")||"—"}); }
+          out.push({type:src.type, date:d, score:parsePct(r[2]), dtype:(it>=0?(r[3]||"").trim():"")||"—", au:au, min:auditMinutes(r[sAt], r[eAt])}); }
+        out.leads=leads;
         return out;
       });
     });
@@ -232,11 +246,11 @@
   function loadCancellationTab(base, file){
     return gvizCsv(file||CFG.FILE_CANCEL, base, "select *", 0).then(function(rows){
       var hdr=rows[0].map(function(x){ return String(x).trim(); });
-      var ia=findIdx(hdr,/^date of audit$/i), ip=findIdx(hdr,/^date of appointment/i), iu=findIdx(hdr,/^auditor name$/i);
+      var ia=findIdx(hdr,/^date of audit$/i), ip=findIdx(hdr,/^date of appointment/i), iu=findIdx(hdr,/^auditor name$/i), ist=findIdx(hdr,/^audit start time/i), ien=findIdx(hdr,/^audit end time/i);
       if(ia<0) throw new Error("cancellation columns not found");
       var out=[];
       for(var i=1;i<rows.length;i++){ var r=rows[i]; if(!r) continue;
-        out.push({a:parseAnyDate(r[ia]), p:ip>=0?parseAnyDate(r[ip]):null, au:iu>=0?(r[iu]||"").trim():""}); }
+        out.push({a:parseAnyDate(r[ia]), p:ip>=0?parseAnyDate(r[ip]):null, au:iu>=0?(r[iu]||"").trim():"", min:(ist>=0&&ien>=0)?auditMinutes(r[ist], r[ien]):null}); }
       return out;
     });
   }
@@ -249,8 +263,12 @@
       function basis(r){ return r.p || (r.a ? addDaysIso(r.a,-1) : null); }
       var rows = res[0].filter(function(r){ var b=basis(r); return !b || b < CFG.CANCEL_SWITCH_DATE; })
         .concat(res[1].filter(function(r){ var b=basis(r); return b && b >= CFG.CANCEL_SWITCH_DATE; }));
+      var live=rows, lpMin=live.reduce(function(m,r){ return r.p && (!m||r.p<m) ? r.p : m; }, null);
       rows = rows.concat(cutByDate(rows.filter(function(r){ return r.a; }), res[2].filter(function(r){ return r.a; }), "a"));
-      return rows.filter(function(r){ return r.a && r.au; }).map(function(r){ return {type:"PDS Cancellation", date:r.a, score:null, dtype:"—"}; });
+      var leads={};
+      live.concat(res[2].filter(function(r){ return r.p && (!lpMin || r.p<lpMin); })).forEach(function(r){ if(r.p) leads[r.p]=(leads[r.p]||0)+1; });
+      var out=rows.filter(function(r){ return r.a && r.au; }).map(function(r){ return {type:"PDS Cancellation", date:r.a, score:null, dtype:"—", au:canonicalAuditorName(r.au), min:r.min}; });
+      out.leads=leads; return out;
     });
   }
   /* Completed consults per day x project (same rules as the audit dashboard's Total Consult):
@@ -266,16 +284,19 @@
         "select "+L.d+","+L.t+","+L.s+",sum("+L.n+") where "+L.d+" >= "+(isDate?"date '"+floor+"'":"'"+floor+"'")+" group by "+L.d+","+L.t+","+L.s);
     }).then(function(j){
       var MAP={"PDS":"PDS","PDS Mounjaro":"PDS- Mounjaro","Non Pharma":"Non Pharma","GLP":"WLP - Non Pharma"};
-      var out=[];
+      var out=[], rawList=[];
       (j.table.rows||[]).forEach(function(row){
         var c=row.c||[]; var d=parseAnyDate(c[0]&&(c[0].v!=null?c[0].v:"")); if(!d) return;
         var raw=c[1]&&c[1].v?String(c[1].v):"", st=c[2]&&c[2].v?String(c[2].v).trim():"", n=c[3]&&typeof c[3].v==="number"?c[3].v:0;
         if(raw==="PDS Cancellation") return;
         var type=MAP[raw]; if(!type) return;
+        rawList.push({date:d, type:type, done:/^completed$/i.test(st), n:n});
+        if(raw==="PDS" && /^cancel/i.test(st)) rawList.push({date:d, type:"PDS Cancellation", done:true, n:n, total:true});
         if(raw==="PDS" && /^cancel/i.test(st)) type="PDS Cancellation";
         else if(type!=="WLP - Non Pharma" && !/^completed$/i.test(st)) return;
         out.push({date:d, type:type, n:n});
       });
+      out.raw=rawList;
       return out;
     });
   }
@@ -315,6 +336,13 @@
         out=out.concat(cutByDate(lv, ar, "date")); });
       st["Audits"] = pending.length ? "loading "+pending.join(" / ")+"…" : (failed.length ? "partial ("+failed.join(" / ")+" sheet failed)" : (arcFail ? "partial (a past sheet failed)" : (arcPend ? "loading past sheets…" : "ok")));
       var data={tickets:r[0].concat(r[1]), orders:r[2], audits:out.concat(r[3]), consults:r[4], status:st, fetchedAt:new Date(), auditPending:pending, auditFailed:failed, partial:!final};
+      /* Total Lead per type and appointment day: live sheet rows, plus past sheets for days before the live sheet starts */
+      var leads=[];
+      AUDIT_SOURCES.forEach(function(src,i){ var x=liveRes[i], lv=(x&&x.leads)||{}, lvMin=Object.keys(lv).sort()[0], ar={};
+        arcRes.forEach(function(rows,k){ if(ARCHIVE_SOURCES[k].type===src.type && rows && rows.leads){ for(var dd in rows.leads){ if(!lvMin || dd<lvMin) ar[dd]=(ar[dd]||0)+rows.leads[dd]; } } });
+        [lv, ar].forEach(function(m){ for(var dd in m) leads.push({type:src.type, date:dd, n:m[dd]}); }); });
+      var cl=(r[3]&&r[3].leads)||{}; for(var dd in cl) leads.push({type:"PDS Cancellation", date:dd, n:cl[dd]});
+      data.leads=leads; data.consultsRaw=(r[4]&&r[4].raw)||[];
       /* earliest / latest audit date held per project — compute() flags periods the loaded audits don't cover */
       data.auditFrom={}; data.auditTo={};
       data.audits.forEach(function(a){ if(!data.auditFrom[a.type] || a.date<data.auditFrom[a.type]) data.auditFrom[a.type]=a.date; if(!data.auditTo[a.type] || a.date>data.auditTo[a.type]) data.auditTo[a.type]=a.date; });
@@ -400,16 +428,35 @@
     function inR(d){ return d>=s && d<=e; }
     function inT(d){ return inR(d) && (!tEnd || d<=tEnd); }
     /* audits */
-    var byProj={}; PROJECTS.forEach(function(p){ byProj[p]={type:p, audits:0, scored:0, sum:0, zero:0, pass:0, consults:0}; });
+    var byProj={}; PROJECTS.forEach(function(p){ byProj[p]={type:p, audits:0, scored:0, sum:0, zero:0, pass:0, consults:0, totalConsult:0, completedConsult:0, leads:0}; });
     data.audits.forEach(function(a){ if(!inR(a.date)) return; var b=byProj[a.type]; if(!b) return;
       b.audits++; if(a.score!==null){ b.scored++; b.sum+=a.score; if(a.score===0) b.zero++; if(a.score>=0.9) b.pass++; } });
     var cs=addDaysIso(s,-1), ce=addDaysIso(e,-1);   /* D-1: audits on day X cover consults of day X-1 */
     data.consults.forEach(function(c){ if(c.date>=cs && c.date<=ce && byProj[c.type]) byProj[c.type].consults+=c.n; });
-    var A={audits:0, scored:0, sum:0, zero:0, pass:0, consults:0};
+    /* same definitions as the Full Dashboard's Project-wise Audit Summary: Total Consult = booked (every status),
+       Completed Consult = Completed only (PDS Cancellation = cancelled PDS consults for both), Total Lead = rows in
+       the type's audit sheet by Date of Appointment; all on the D-1 window */
+    (data.consultsRaw||[]).forEach(function(c){ if(c.date<cs || c.date>ce || !byProj[c.type]) return; var b=byProj[c.type]; b.totalConsult+=c.n; if(c.done) b.completedConsult+=c.n; });
+    (data.leads||[]).forEach(function(l){ if(l.date>=cs && l.date<=ce && byProj[l.type]) byProj[l.type].leads+=l.n; });
+    var A={audits:0, scored:0, sum:0, zero:0, pass:0, consults:0, totalConsult:0, completedConsult:0, leads:0};
     PROJECTS.forEach(function(p){ var b=byProj[p]; A.audits+=b.audits; A.scored+=b.scored; A.sum+=b.sum; A.zero+=b.zero; A.pass+=b.pass; A.consults+=b.consults;
+      if(p!=="PDS Cancellation") A.totalConsult+=b.totalConsult;   /* cancelled PDS consults are already inside PDS booked */
+      A.completedConsult+=b.completedConsult; A.leads+=b.leads;
+      b.auditedPct = b.completedConsult ? b.audits/b.completedConsult*100 : null;
       b.avg=b.scored?b.sum/b.scored*100:null; b.coverage=b.consults?b.audits/b.consults*100:null; b.passPct=b.scored?b.pass/b.scored*100:null; });
     A.score = A.scored ? A.sum/A.scored*100 : null;
     A.coverage = A.consults ? A.audits/A.consults*100 : null;
+    A.auditedPct = A.completedConsult ? A.audits/A.completedConsult*100 : null;
+    /* auditor-wise: audits by type, scores given, critical errors found, time from Audit start / end */
+    var AU={};
+    data.audits.forEach(function(a){ if(!inR(a.date) || !a.au) return;
+      var x=AU[a.au]||(AU[a.au]={auditor:a.au, audits:0, byType:{}, minByType:{}, scored:0, sum:0, zero:0, minutes:0, timed:0, days:{}});
+      x.audits++; x.byType[a.type]=(x.byType[a.type]||0)+1; x.days[a.date]=1;
+      if(a.score!==null && a.score!==undefined){ x.scored++; x.sum+=a.score; if(a.score===0) x.zero++; }
+      if(a.min!=null){ x.minutes+=a.min; x.timed++; x.minByType[a.type]=(x.minByType[a.type]||0)+a.min; } });
+    A.auditors=Object.keys(AU).map(function(k){ var x=AU[k]; x.workDays=Object.keys(x.days).length; delete x.days;
+      x.perDay=x.workDays?x.audits/x.workDays:null; x.avg=x.scored?x.sum/x.scored*100:null; x.minPerDay=x.workDays?x.minutes/x.workDays:null; x.minPerAudit=x.timed?x.minutes/x.timed:null; return x; })
+      .sort(function(a,b){ return b.audits-a.audits; });
     A.passPct = A.scored ? A.pass/A.scored*100 : null;
     A.projects = PROJECTS.map(function(p){ return byProj[p]; });
     /* projects whose live sheet doesn't reach back to the start of this window */

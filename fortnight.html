@@ -51,11 +51,19 @@
 .fn-chart .grid line{stroke:var(--line);stroke-width:1}
 .fn-tbl td .d{display:block;font-size:10.5px;margin-top:2px}
 .fn-tbl tr.sel td{background:var(--accent-soft)} .fn-tbl tr.cmp td{background:var(--surface-2)}
-.fn-tbl tbody tr{cursor:pointer} .fn-tbl tbody tr:hover td{background:var(--surface-2)}
+.fn-tbl tbody tr[data-i]{cursor:pointer} .fn-tbl tbody tr:hover td{background:var(--surface-2)}
 .fn-tbl th{white-space:normal;line-height:1.3;vertical-align:bottom} .fn-tbl td{white-space:nowrap}
 .tag{display:inline-block;font-size:10px;font-weight:700;border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:middle}
 .tag.s{background:var(--accent-soft);color:var(--accent-ink)} .tag.c{background:var(--surface-2);color:var(--ink-soft);border:1px solid var(--line)}
 .pchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tr-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.tr-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.tr-card{border:1px solid var(--line);border-radius:10px;padding:10px 10px 6px;background:var(--surface-2);min-width:0}
+.tr-card .tt{font-size:11.5px;font-weight:700;margin-bottom:2px} .tr-card .ts{font-size:10.5px;color:var(--ink-soft)}
+.tr-card svg{display:block;width:100%;height:auto} .tr-card text{font-family:var(--font-mono);font-size:10px;fill:var(--ink-soft)}
+.tr-card .grid line{stroke:var(--line);stroke-width:1}
+.tr-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--ink-soft);margin:4px 0 2px} .tr-leg i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+@media (max-width:1100px){ .tr-grid{grid-template-columns:repeat(2,minmax(0,1fr))} .tr-grid2{grid-template-columns:1fr} }
 @media (max-width:1100px){ .fn-top{grid-template-columns:1fr} .fn-tiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 </head>
@@ -93,7 +101,7 @@
   <footer style="margin-top:30px">Fortnights run from the 1st to the day before the chosen split day, and from the split day to the last day of each month (1&ndash;15 and 16&ndash;end by default). A fortnight that is still running is marked <b>(to date)</b> and compared on rates (per 1,000 orders, % of audits), so a part-fortnight can be compared with a full one. Audits are dated by Date of Audit; consults and orders use the D&minus;1 rule, same as every other page. Past fortnights read the past-data sheets listed in the backup list.</footer>
 </div>
 
-<script src="cc-core.js?v=20261205a"></script>
+<script src="cc-core.js?v=20261208a"></script>
 <script>
 (function(){
   "use strict";
@@ -157,6 +165,8 @@
     h += allTable();
     h += projectSection();
     h += impactTable();
+    h += auditorSection(R, P, S, C);
+    h += auditorTimeSection(R, P, S, C);
     document.getElementById("content").innerHTML = h;
     wire();
   }
@@ -299,26 +309,53 @@
           var show = v==null ? '&mdash;' : (c[2]===0 ? fi(v) : f1(v,c[2]));
           if(c[0]==="Score" && v!=null) show = '<span class="rag '+r.rag+'" style="font-size:11px">'+show+'</span>';
           return '<td class="num tnum"'+(c[5]?' title="'+c[5](r)+'"':'')+'>'+show+(pr?'<span class="d">'+delta(v,pv,c[2]||0,c[3])+'</span>':'')+'</td>'; }).join("")+'</tr>'; }
-    return '<div class="section-label" style="margin-top:30px"><span class="n">03</span>Every fortnight since Aug 2026 &middot; all parameters</div><div class="panel"><div class="tbl-wrap"><table class="fn-tbl"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'+
+    var trends = '<div class="tr-grid">'+trCard('Critical errors %', 'zero-score audits', [{name:'Critical %', color:'var(--crit)', vals:RS.map(function(r){ return r.deductions.critical.rate; })}], {zero:true, fmt:function(v){ return f1(v,2)+'%'; }})+
+      trCard('Avg audit score', 'all scored audits', [{name:'Avg score', color:'var(--accent)', vals:RS.map(function(r){ return r.audit.score; })}], {fmt:function(v){ return f1(v,1)+'%'; }})+
+      trCard('Tickets per 1,000 orders', 'High and Medium', [{name:'High', color:'#E0A64B', vals:RS.map(function(r){ return r.noOrders?null:r.deductions.high.rate; })},{name:'Medium', color:'#6FA8DC', vals:RS.map(function(r){ return r.noOrders?null:r.deductions.medium.rate; })}], {zero:true, fmt:function(v){ return f1(v,1); }})+
+      trCard('Audits done', 'all audit types', [{name:'Audits', color:'var(--accent)', vals:RS.map(function(r){ return r.audit.audits; })}], {zero:true, fmt:function(v){ return fi(v); }})+'</div>';
+    return '<div class="section-label" style="margin-top:30px"><span class="n">03</span>Every fortnight since Aug 2026 &middot; all parameters</div><div class="panel">'+trends+'<div class="tbl-wrap"><table class="fn-tbl"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'+
       '<div class="legend" style="margin-top:8px"><span>Newest first. The small arrow under each number is the change from the fortnight before: green = better, red = worse (for errors, tickets and points lost, down is green). Click a row to make it the selected fortnight (compared with the one before it). * = audit data incomplete. A fortnight still running is marked * after its dates.</span></div></div>';
   }
 
-  /* 04 audit detail by audit type */
-  var PROJ_SEL = "PDS";
+  /* 04 audit detail: Overall or one audit type — same columns as the Full Dashboard's Project-wise Audit Summary */
+  var PROJ_SEL = "Overall";
+  function projRow(r, t){
+    if(t==="Overall"){ var A=r.audit; return {totalConsult:A.totalConsult, completedConsult:A.completedConsult, leads:A.leads, audits:A.audits, avg:A.score, auditedPct:A.auditedPct, zero:A.zero, scored:A.scored, passPct:A.passPct}; }
+    var b=proj(r,t); return {totalConsult:b.totalConsult, completedConsult:b.completedConsult, leads:b.leads, audits:b.audits, avg:b.avg, auditedPct:b.auditedPct, zero:b.zero, scored:b.scored, passPct:b.passPct};
+  }
   function projectSection(){
-    var chips = AUD_TYPES.concat(["PDS Cancellation"]).map(function(t){ return '<button type="button" class="chip'+(t===PROJ_SEL?' on':'')+'" data-proj="'+esc(t)+'">'+esc(t)+'</button>'; }).join("");
+    var types=["Overall"].concat(AUD_TYPES).concat(["PDS Cancellation"]);
+    var chips = types.map(function(t){ return '<button type="button" class="chip'+(t===PROJ_SEL?' on':'')+'" data-proj="'+esc(t)+'">'+esc(t)+'</button>'; }).join("");
     var cancel = PROJ_SEL==="PDS Cancellation";
-    var head = '<tr><th>Fortnight</th><th class="num">Audits</th>'+(cancel?'':'<th class="num">Scored</th><th class="num">Critical errors</th><th class="num">Critical %</th><th class="num">Avg score %</th><th class="num">Scored 90%+</th>')+'<th class="num">Consults (D&minus;1)</th><th class="num">Coverage %</th></tr>';
+    var COLS = [
+      ["Total Consult", "totalConsult", 0, true, "Booked level: every Extract 1 status (Completed + Cancelled + Pending), D-1 window"],
+      ["Completed Consult", "completedConsult", 0, true, "Extract 1 consults with Status Completed, D-1 window"],
+      ["Total Lead", "leads", 0, true, "Rows in the audit sheet, by Date of Appointment, D-1 window"],
+      ["Audits Completed", "audits", 0, true, "Audits done, by Date of Audit"],
+      ["Avg Audit Score %", "avg", 1, true, "Average Attained % of scored audits"],
+      ["% Audited", "auditedPct", 2, true, "Audits Completed ÷ Completed Consult"],
+      ["Critical errors", "zero", 0, false, "Audits that scored 0%"],
+      ["Critical %", "critPct", 2, false, "Critical errors ÷ scored audits"],
+      ["Scored 90%+", "passPct", 1, true, "Share of scored audits at 90% or above"]
+    ].filter(function(c){ return !(cancel && /avg|zero|critPct|passPct/.test(c[1])); });
+    var head = '<tr><th>Fortnight</th>'+COLS.map(function(c){ return '<th class="num" title="'+esc(c[4])+'">'+c[0]+'</th>'; }).join("")+'</tr>';
     var body='';
-    for(var i=FN.length-1;i>=0;i--){ var b=proj(RS[i],PROJ_SEL), pb=i?proj(RS[i-1],PROJ_SEL):null;
-      function c(v, pv, d, hb){ return '<td class="num tnum">'+(v==null?'&mdash;':(d===0?fi(v):f1(v,d)))+(pb?'<span class="d">'+delta(v,pv,d,hb)+'</span>':'')+'</td>'; }
-      var zp = b.scored ? b.zero/b.scored*100 : null, pzp = pb && pb.scored ? pb.zero/pb.scored*100 : null;
-      body += '<tr data-i="'+i+'" class="'+(i===SELI?'sel':(i===CMPI?'cmp':''))+'"><td><b>'+esc(FN[i].short)+'</b> '+FN[i].start.slice(0,4)+'</td>'+c(b.audits, pb&&pb.audits, 0, true)+
-        (cancel?'':c(b.scored, pb&&pb.scored, 0, true)+c(b.zero, pb&&pb.zero, 0, false)+c(zp, pzp, 2, false)+c(b.avg, pb&&pb.avg, 1, true)+c(b.passPct, pb&&pb.passPct, 1, true))+
-        c(b.consults, pb&&pb.consults, 0, true)+c(b.coverage, pb&&pb.coverage, 2, true)+'</tr>'; }
-    return '<div class="section-label" style="margin-top:30px"><span class="n">04</span>Audit detail by audit type &middot; fortnight by fortnight</div><div class="panel"><div class="pchips">'+chips+'</div>'+
+    for(var i=FN.length-1;i>=0;i--){ var b=projRow(RS[i],PROJ_SEL), pb=i?projRow(RS[i-1],PROJ_SEL):null;
+      b.critPct = b.scored ? b.zero/b.scored*100 : null; if(pb) pb.critPct = pb.scored ? pb.zero/pb.scored*100 : null;
+      body += '<tr data-i="'+i+'" class="'+(i===SELI?'sel':(i===CMPI?'cmp':''))+'"><td><b>'+esc(FN[i].short)+'</b> '+FN[i].start.slice(0,4)+'</td>'+
+        COLS.map(function(c){ var v=b[c[1]], pv=pb?pb[c[1]]:null;
+          var show = (v==null || (v===0 && /totalConsult|completedConsult/.test(c[1]))) ? '&mdash;' : (c[2]===0?fi(v):f1(v,c[2]));
+          if(c[1]==="auditedPct" && v!=null && v>100) show += ' &#9888;&#65039;';
+          return '<td class="num tnum">'+show+(pb?'<span class="d">'+((v===0||pv===0)&&/Consult/.test(c[1]) ? '' : delta(v,pv,c[2],c[3]))+'</span>':'')+'</td>'; }).join("")+'</tr>'; }
+    var rowsT = RS.map(function(r){ var b=projRow(r,PROJ_SEL); b.critPct=b.scored?b.zero/b.scored*100:null; return b; });
+    function ser(f){ return [{name:PROJ_SEL, color:"var(--accent)", vals:rowsT.map(function(b){ var v=b[f]; return (v===0 && /Consult/.test(f)) ? null : v; })}]; }
+    var trends = '<div class="tr-grid">'+trCard('Audits completed', esc(PROJ_SEL)+' per fortnight', ser("audits"), {zero:true, fmt:function(v){ return fi(v); }})+
+      trCard('% Audited', 'audits &divide; completed consults', ser("auditedPct"), {zero:true, fmt:function(v){ return f1(v,1)+'%'; }})+
+      (cancel ? trCard('Total Lead', 'rows in the audit sheet', ser("leads"), {zero:true, fmt:function(v){ return fi(v); }})+trCard('Completed consult', 'cancelled PDS consults', ser("completedConsult"), {zero:true, fmt:function(v){ return fi(v); }})
+              : trCard('Avg audit score', 'scored audits', ser("avg"), {fmt:function(v){ return f1(v,1)+'%'; }})+trCard('Critical %', 'audits scored 0%', ser("critPct"), {zero:true, fmt:function(v){ return f1(v,2)+'%'; }}))+'</div>';
+    return '<div class="section-label" style="margin-top:30px"><span class="n">04</span>Audit summary by audit type &middot; fortnight by fortnight</div><div class="panel"><div class="pchips">'+chips+'</div>'+trends+
       '<div class="tbl-wrap"><table class="fn-tbl"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'+
-      '<div class="legend" style="margin-top:8px"><span>Critical error = an audit scored 0%. Scored 90%+ = share of scored audits at 90% or above. Coverage = audits &divide; completed consults of the same type, one day earlier (D&minus;1). PDS Cancellation audits are reviews (genuine / not genuine) and carry no score.</span></div></div>';
+      '<p class="desc" style="margin:8px 0 0;font-size:11.5px">Same definitions as the Full Dashboard&rsquo;s Project-wise Audit Summary. <b>Total Consult</b> = booked (every status); <b>Completed Consult</b> = Completed only; for PDS Cancellation both are the cancelled PDS consults. <b>Total Lead</b> = rows in that type&rsquo;s audit sheet by Date of Appointment. Consults and leads use the D&minus;1 window (audits on day D cover consults of day D&minus;1). <b>% Audited</b> = Audits Completed &divide; Completed Consult. <b>Overall</b> adds every type; its Total Consult leaves out PDS Cancellation, which is already inside PDS. Consult numbers start in Oct 2026 (&mdash; before that). PDS Cancellation audits are reviews and carry no score.</p></div>';
   }
 
   /* 05 points lost inside each business line */
@@ -333,9 +370,94 @@
     for(var i=FN.length-1;i>=0;i--){ var r=RS[i], pr=i?RS[i-1]:null;
       body += '<tr data-i="'+i+'" class="'+(i===SELI?'sel':(i===CMPI?'cmp':''))+'"><td><b>'+esc(FN[i].short)+'</b> '+FN[i].start.slice(0,4)+'</td>'+BU_ORDER.map(function(k){ return COLS[k].map(function(c){ var v=val(r,k,c), pv=pr?val(pr,k,c):null;
         return '<td class="num tnum">'+(v==null?'&mdash;':'&minus;'+f1(v))+(pr?'<span class="d">'+delta(v,pv,1,false)+'</span>':'')+'</td>'; }).join(""); }).join("")+'</tr>'; }
-    return '<div class="section-label" style="margin-top:30px"><span class="n">05</span>Inside each business line &middot; points lost by fortnight</div><div class="panel"><div class="tbl-wrap"><table class="fn-tbl"><thead>'+head1+head2+'</thead><tbody>'+body+'</tbody></table></div>'+
+    var trends = '<div class="tr-grid">'+BU_ORDER.map(function(k,ix){ return trCard(LBL[k]+' score', 'per fortnight', [{name:LBL[k], color:PAL[ix], vals:RS.map(function(r){ return r.bu[k].score; })}], {fmt:function(v){ return f1(v,1); }}); }).join("")+
+      trCard('Points lost by type', 'overall score', KEYS.map(function(kk,ix){ return {name:NM[kk], color:["var(--crit)","#E0A64B","#6FA8DC","#B48EDB"][ix], vals:RS.map(function(r){ return (r.noOrders && (kk==="high"||kk==="medium")) ? null : r.deductions[kk].pts; })}; }), {zero:true, fmt:function(v){ return f1(v,0); }})+'</div>';
+    return '<div class="section-label" style="margin-top:30px"><span class="n">05</span>Inside each business line &middot; points lost by fortnight</div><div class="panel">'+trends+'<div class="tbl-wrap"><table class="fn-tbl"><thead>'+head1+head2+'</thead><tbody>'+body+'</tbody></table></div>'+
       '<div class="legend" style="margin-top:8px"><span>Points each line loses to critical errors (&times;6), audit misses (&times;1) and tickets (High per 1,000 orders &times;4 + Medium &times;2). Green &#9660; = fewer points lost than the fortnight before.</span></div></div>';
   }
+
+  /* 06 auditor-wise: audits by type, per day, scores given, critical errors found */
+  var AUD_COLS = ["PDS","PDS- Mounjaro","PDS Cancellation","Non Pharma","WLP - Non Pharma"];
+  function auMap(list){ var m={}; (list||[]).forEach(function(x){ m[x.auditor]=x; }); return m; }
+  function hm(min){ if(min==null||isNaN(min)) return "&mdash;"; var t=Math.round(min), h=Math.floor(t/60), m=t%60; return h ? h+"h "+(m<10?"0":"")+m+"m" : m+"m"; }
+  function dmin(cur, prev){   /* time change, shown as h/m; more time is neither good nor bad, so neutral colour */
+    if(cur==null||prev==null) return '<span class="delta flat">&mdash;</span>'; var d=cur-prev; if(Math.abs(d)<0.5) return '<span class="delta flat">&#9644; 0</span>';
+    return '<span class="delta flat">'+(d>0?'&#9650; +':'&#9660; &minus;')+hm(Math.abs(d))+'</span>'; }
+  function auditorSection(R, P, S, C){
+    var cur=R.audit.auditors||[], pm=auMap(P.audit.auditors);
+    var names=cur.map(function(x){ return x.auditor; }); (P.audit.auditors||[]).forEach(function(x){ if(names.indexOf(x.auditor)<0) names.push(x.auditor); });
+    var cm=auMap(cur), tot={audits:0, prev:0};
+    var body=names.map(function(n){ var x=cm[n]||{auditor:n, audits:0, byType:{}, workDays:0}, y=pm[n];
+      tot.audits+=x.audits; tot.prev+=(y?y.audits:0);
+      return '<tr><td><b>'+esc(n)+'</b>'+(!cm[n]?' <span class="tag c">none this fortnight</span>':'')+'</td>'+
+        AUD_COLS.map(function(t){ var v=x.byType[t]||0, pv=y?(y.byType[t]||0):null; return '<td class="num tnum">'+(v?fi(v):'&mdash;')+(y&&(v||pv)?'<span class="d">'+delta(v,pv,0,true)+'</span>':'')+'</td>'; }).join("")+
+        '<td class="num tnum"><b>'+fi(x.audits)+'</b><span class="d">'+(y?delta(x.audits,y.audits,0,true):'<span class="delta flat">new</span>')+'</span></td>'+
+        '<td class="num tnum">'+fi(x.workDays)+(y?'<span class="d">'+delta(x.workDays,y.workDays,0,true)+'</span>':'')+'</td>'+
+        '<td class="num tnum">'+f1(x.perDay,1)+(y?'<span class="d">'+delta(x.perDay,y.perDay,1,true)+'</span>':'')+'</td>'+
+        '<td class="num tnum">'+(x.avg!=null?f1(x.avg,1)+'%':'&mdash;')+(y&&x.avg!=null&&y.avg!=null?'<span class="d"><span class="delta flat">'+sg(x.avg-y.avg)+' pp</span></span>':'')+'</td>'+
+        '<td class="num tnum">'+fi(x.zero||0)+(y?'<span class="d"><span class="delta flat">'+sg((x.zero||0)-(y.zero||0),0)+'</span></span>':'')+'</td></tr>'; }).join("");
+    var foot='<tr style="font-weight:700"><td>Total</td>'+AUD_COLS.map(function(t){ var v=cur.reduce(function(a,x){ return a+(x.byType[t]||0); },0); return '<td class="num tnum">'+fi(v)+'</td>'; }).join("")+
+      '<td class="num tnum">'+fi(tot.audits)+'<span class="d">'+delta(tot.audits,tot.prev,0,true)+'</span></td><td colspan="4"></td></tr>';
+    var trends = '<div class="tr-grid2">'+trCard('Audits per fortnight, by auditor', 'all audit types', auditorSeries("audits"), {zero:true, h:220, fmt:function(v){ return fi(v); }})+
+      trCard('Audits per working day, by auditor', 'audits &divide; days with at least one audit', auditorSeries("perDay"), {zero:true, h:220, fmt:function(v){ return f1(v,0); }})+'</div>';
+    return '<div class="section-label" style="margin-top:30px"><span class="n">06</span>Auditor-wise &middot; '+esc(S.short)+' vs '+esc(C.short)+'</div><div class="panel">'+trends+'<div class="tbl-wrap"><table class="fn-tbl au"><thead><tr><th>Auditor</th>'+
+      AUD_COLS.map(function(t){ return '<th class="num">'+esc(t)+'</th>'; }).join("")+'<th class="num">Total audits</th><th class="num">Working days</th><th class="num">Audits / day</th><th class="num">Avg score given</th><th class="num">Critical errors found</th></tr></thead><tbody>'+body+foot+'</tbody></table></div>'+
+      '<div class="legend" style="margin-top:8px"><span>Audits done in the selected fortnight by Date of Audit, with the change from the compared fortnight underneath. Working days = days with at least one audit. Avg score given and critical errors found are shown neutral (grey): they describe the doctors audited, not the auditor&rsquo;s performance. Patient tickets, CSAT reviews and training are on the Full Dashboard.</span></div></div>';
+  }
+
+  /* 07 auditor-wise time, from Audit start / end time */
+  function auditorTimeSection(R, P, S, C){
+    var cur=R.audit.auditors||[], pm=auMap(P.audit.auditors);
+    var body=cur.slice().sort(function(a,b){ return b.minutes-a.minutes; }).map(function(x){ var y=pm[x.auditor];
+      return '<tr><td><b>'+esc(x.auditor)+'</b></td>'+
+        AUD_COLS.map(function(t){ var v=x.minByType[t]||0; return '<td class="num tnum">'+(v?hm(v):'&mdash;')+'</td>'; }).join("")+
+        '<td class="num tnum"><b>'+hm(x.minutes)+'</b>'+(y?'<span class="d">'+dmin(x.minutes,y.minutes)+'</span>':'')+'</td>'+
+        '<td class="num tnum">'+hm(x.minPerDay)+(y?'<span class="d">'+dmin(x.minPerDay,y.minPerDay)+'</span>':'')+'</td>'+
+        '<td class="num tnum">'+(x.minPerAudit!=null?f1(x.minPerAudit,1)+'m':'&mdash;')+(y&&x.minPerAudit!=null&&y.minPerAudit!=null?'<span class="d">'+delta(x.minPerAudit,y.minPerAudit,1,false,'m')+'</span>':'')+'</td>'+
+        '<td class="num tnum">'+(x.audits?f1(x.timed/x.audits*100,0)+'%':'&mdash;')+'</td></tr>'; }).join("");
+    var tm=cur.reduce(function(a,x){ return a+x.minutes; },0), pmn=(P.audit.auditors||[]).reduce(function(a,x){ return a+x.minutes; },0);
+    var foot='<tr style="font-weight:700"><td>Total</td>'+AUD_COLS.map(function(t){ return '<td class="num tnum">'+hm(cur.reduce(function(a,x){ return a+(x.minByType[t]||0); },0))+'</td>'; }).join("")+
+      '<td class="num tnum">'+hm(tm)+'<span class="d">'+dmin(tm,pmn)+'</span></td><td colspan="3"></td></tr>';
+    var trends = '<div class="tr-grid2">'+trCard('Hours spent per fortnight, by auditor', 'from Audit start / end time', auditorSeries("minutes", 1/60), {zero:true, h:220, fmt:function(v){ return f1(v,0)+'h'; }})+
+      trCard('Minutes per audit, by auditor', 'lower = faster', auditorSeries("minPerAudit"), {zero:true, h:220, fmt:function(v){ return f1(v,1)+'m'; }})+'</div>';
+    return '<div class="section-label" style="margin-top:30px"><span class="n">07</span>Auditor-wise time &middot; '+esc(S.short)+' vs '+esc(C.short)+'</div><div class="panel">'+trends+'<div class="tbl-wrap"><table class="fn-tbl au"><thead><tr><th>Auditor</th>'+
+      AUD_COLS.map(function(t){ return '<th class="num">'+esc(t)+'</th>'; }).join("")+'<th class="num">Total time</th><th class="num">Time / working day</th><th class="num">Minutes / audit</th><th class="num">Audits with a time</th></tr></thead><tbody>'+body+foot+'</tbody></table></div>'+
+      '<div class="legend" style="margin-top:8px"><span>Time = Audit End Time &minus; Audit start Time for each audit (same rule as the Full Dashboard: blank, zero or over-3-hour entries are left out). Minutes / audit: green &#9660; = faster than the compared fortnight. Audits with a time = share of audits that have both times filled in. Patient tickets, CSAT reviews, Mubaraka consults and training time are on the Full Dashboard.</span></div></div>';
+  }
+
+  /* ---------- trend lines over the fortnights ---------- */
+  var PAL=["var(--accent)","#E0A64B","#6FA8DC","#E37060","#B48EDB","#5FBF7A","#C9B458","#8FA3B0"];
+  function lineSvg(series, opt){
+    opt=opt||{}; var W=(opt.h||0)>=220?560:340, H=opt.h||200, L=44, Rm=12, T=16, B=26, n=FN.length;
+    var vals=[]; series.forEach(function(sr){ sr.vals.forEach(function(v){ if(v!=null && !isNaN(v)) vals.push(v); }); });
+    if(!vals.length) return '<div class="empty" style="font-size:12px">No data yet.</div>';
+    var lo=opt.zero?0:Math.min.apply(null,vals), hi=Math.max.apply(null,vals); if(hi===lo){ hi=hi+1; lo=Math.max(opt.zero?0:-Infinity, lo-1); }
+    var pad=(hi-lo)*0.12; hi+=pad; if(!opt.zero) lo-=pad; if(opt.max!=null) hi=Math.min(hi,opt.max);
+    function X(i){ return L + (n===1?(W-L-Rm)/2 : i*(W-L-Rm)/(n-1)); }
+    function Y(v){ return T + (hi-v)/(hi-lo)*(H-T-B); }
+    var fmt=opt.fmt||function(v){ return f1(v,1); };
+    var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(opt.label||"trend")+'">';
+    var tk=[0,1,2,3].map(function(k){ return lo+(hi-lo)*k/3; });
+    s+='<g class="grid">'+tk.map(function(t){ return '<line x1="'+L+'" x2="'+(W-Rm)+'" y1="'+Y(t).toFixed(1)+'" y2="'+Y(t).toFixed(1)+'"/>'; }).join("")+'</g>';
+    s+=tk.map(function(t){ return '<text x="'+(L-6)+'" y="'+(Y(t)+3.5).toFixed(1)+'" text-anchor="end">'+fmt(t)+'</text>'; }).join("");
+    if(SELI>=0) s+='<line x1="'+X(SELI).toFixed(1)+'" x2="'+X(SELI).toFixed(1)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--accent)" stroke-dasharray="3 3" opacity=".6"/>';
+    FN.forEach(function(f,i){ if((W>400 && n<=10) || i%2===(n-1)%2) s+='<text x="'+X(i).toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle">'+esc(f.key.replace(" H1","·1").replace(" H2","·2"))+'</text>'; });
+    series.forEach(function(sr){ var seg=[], segs=[];
+      sr.vals.forEach(function(v,i){ if(v==null||isNaN(v)){ if(seg.length) segs.push(seg); seg=[]; } else seg.push([X(i),Y(v),v,i]); }); if(seg.length) segs.push(seg);
+      segs.forEach(function(g){ if(g.length>1) s+='<polyline fill="none" stroke="'+sr.color+'" stroke-width="2" points="'+g.map(function(p){ return p[0].toFixed(1)+','+p[1].toFixed(1); }).join(" ")+'"/>'; });
+      segs.forEach(function(g){ g.forEach(function(p){ s+='<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="'+(p[3]===SELI?4.5:3)+'" fill="'+sr.color+'" stroke="var(--surface)" stroke-width="1.5"><title>'+esc(sr.name+' · '+FN[p[3]].label+': '+fmt(p[2]))+'</title></circle>'; }); });
+      if(series.length===1){ var last=null; segs.forEach(function(g){ g.forEach(function(p){ if(p[3]===SELI) last=p; }); });
+        if(last) s+='<text x="'+last[0].toFixed(1)+'" y="'+(last[1]-8).toFixed(1)+'" text-anchor="middle" style="fill:var(--ink);font-weight:600">'+fmt(last[2])+'</text>'; }
+    });
+    return s+'</svg>';
+  }
+  function trCard(title, sub, series, opt){
+    var leg = series.length>1 ? '<div class="tr-leg">'+series.map(function(sr){ return '<span><i style="background:'+sr.color+'"></i>'+esc(sr.name)+'</span>'; }).join("")+'</div>' : '';
+    return '<div class="tr-card"><div class="tt">'+title+'</div><div class="ts">'+sub+'</div>'+leg+lineSvg(series, opt)+'</div>';
+  }
+  function topAuditors(k){ var tot={}; RS.forEach(function(r){ (r.audit.auditors||[]).forEach(function(x){ tot[x.auditor]=(tot[x.auditor]||0)+x.audits; }); });
+    return Object.keys(tot).sort(function(a,b){ return tot[b]-tot[a]; }).slice(0,k||8); }
+  function auditorSeries(field, scale){ return topAuditors(8).map(function(n,ix){ return {name:n, color:PAL[ix%PAL.length], vals:RS.map(function(r){ var x=(r.audit.auditors||[]).filter(function(a){ return a.auditor===n; })[0]; return x && x[field]!=null ? x[field]*(scale||1) : null; })}; }); }
 
   function wire(){
     Array.prototype.forEach.call(document.querySelectorAll(".fn-tbl tbody tr[data-i]"), function(tr){ tr.addEventListener("click", function(){ pick(+tr.dataset.i); }); });
