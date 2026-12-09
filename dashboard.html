@@ -475,14 +475,16 @@
           <thead><tr>
             <th class="sortable" data-sort="doctor">Doctor Name<span class="sort-arrow" data-arrow="doctor"></span></th>
             <th class="sortable" data-sort="doctorType">Doctor Type<span class="sort-arrow" data-arrow="doctorType"></span></th>
-            <th class="num sortable" data-sort="count">Audits Completed<span class="sort-arrow" data-arrow="count"></span></th>
-            <th class="num sortable" data-sort="avgScore">Avg Score<span class="sort-arrow" data-arrow="avgScore"></span></th>
+            <th class="num sortable" data-sort="totalConsults" title="Booked consults for this doctor: every Extract 1 status (Completed + Cancelled + Pending), D-1 window">Total Consult<span class="sort-arrow" data-arrow="totalConsults"></span></th>
+            <th class="num sortable" data-sort="orders" title="Completed consults (Orders), D-1 window">Completed Consult<span class="sort-arrow" data-arrow="orders"></span></th>
+            <th class="num sortable" data-sort="fulfillPct" title="Completed consults ÷ Total consults (Completed + Cancelled + Pending)">Fulfillment %<span class="sort-arrow" data-arrow="fulfillPct"></span></th>
+            <th class="num sortable" data-sort="totalLead" title="Rows for this doctor in the audit-tracking sheets (PDS Audit Sheet, Non Pharma Audit Sheet, PDS-Mounjaro, BS WLP Audits), by Date of Appointment, D-1 window">Total Lead<span class="sort-arrow" data-arrow="totalLead"></span></th>
+            <th class="num sortable" data-sort="count">Audited<span class="sort-arrow" data-arrow="count"></span></th>
+            <th class="num sortable" data-sort="auditPct">Audit %<span class="sort-arrow" data-arrow="auditPct"></span></th>
             <th class="num sortable" data-sort="critical" title="Audits that scored 0% (a critical error)">Critical Errors<span class="sort-arrow" data-arrow="critical"></span></th>
-            <th class="num sortable" data-sort="orders">Orders<span class="sort-arrow" data-arrow="orders"></span></th>
+            <th class="num sortable" data-sort="avgScore">Avg Score<span class="sort-arrow" data-arrow="avgScore"></span></th>
             <th class="num sortable" data-sort="loginHrs" title="Effective login hours (Mongodb sheet → effectiveLoginMinute, summed per doctor), same D-1 window as Orders. PDS and PDS- Mounjaro only. Login data is complete from 8 Nov 2026.">Login Hrs<span class="sort-arrow" data-arrow="loginHrs"></span></th>
             <th class="num sortable" data-sort="cph" title="Orders (completed consults) ÷ Login Hrs. Shown when the doctor has at least 5 login hours in the range.">Consults / Hr<span class="sort-arrow" data-arrow="cph"></span></th>
-            <th class="num sortable" data-sort="fulfillPct" title="Completed consults ÷ Total consults (Completed + Cancelled + Pending)">Fulfillment %<span class="sort-arrow" data-arrow="fulfillPct"></span></th>
-            <th class="num sortable" data-sort="auditPct">Audit %<span class="sort-arrow" data-arrow="auditPct"></span></th>
             <th class="num sortable" data-sort="finalScore" title="Final score = Quality weight × Avg audit score + (1 − Quality weight) × Productivity score. Productivity score = Consults / Hr ÷ the top-quartile (75th percentile) Consults / Hr of the same doctor type × 100, capped at 100.">Final Score<span class="sort-arrow" data-arrow="finalScore"></span></th>
           </tr></thead>
           <tbody id="doctorWiseBody"></tbody>
@@ -1703,6 +1705,19 @@
       var em = loginEmailFor(d);
       if(em) d.loginHrs = (loginByEmail[em]||0)/60;
     });
+    /* Total Lead per doctor (explicit request 2026-12-09): rows in the audit-tracking sheets for this doctor,
+       by Date of Appointment, same D-1 window and project-type filter as the table. Matched by Dr ID, else by name. */
+    var leadById = {}, leadByName = {}, leadsLive = !!(state.totalLeadRows && state.totalLeadRows.length);
+    if(leadsLive){ var ls = addDaysIso(state.filter.start, -1), le = addDaysIso(state.filter.end, -1);
+      state.totalLeadRows.forEach(function(r){ if(r[0]<ls || r[0]>le) return; if(dwTypes.length && dwTypes.indexOf(r[1])===-1) return;
+        if(r[4]) leadById[r[4]] = (leadById[r[4]]||0) + r[2];
+        var nk = r[3] ? normalizeDoctorKey(r[3]) : ""; if(nk) leadByName[nk] = (leadByName[nk]||0) + r[2]; }); }
+    doctorWiseRows.forEach(function(d){
+      if(!leadsLive){ d.totalLead = null; return; }
+      var ids = String(d.drId||"").split(/\s*,\s*/).filter(Boolean), byId = 0, hit = false;
+      ids.forEach(function(id){ if(leadById[id]!==undefined){ byId += leadById[id]; hit = true; } });
+      d.totalLead = hit ? byId : (leadByName[normalizeDoctorKey(d.doctor)] || 0);
+    });
     /* Consults / Hr and Final Score (explicit request 2026-12-08).
        Consults / Hr = Orders ÷ Login Hrs (only with >= 5 login hours, so a short login can't inflate it).
        Productivity score = Consults / Hr ÷ the 75th-percentile Consults / Hr of the same doctor type (all doctors
@@ -1743,7 +1758,7 @@
       }
       return a.doctor<b.doctor ? -1 : (a.doctor>b.doctor ? 1 : 0);
     });
-    var DOCTOR_WISE_COL_LABEL = { doctor:"Doctor Name", doctorType:"Doctor Type", count:"Audits Completed", avgScore:"Avg Score", critical:"Critical Errors", orders:"Orders", loginHrs:"Login Hrs", cph:"Consults / Hr", fulfillPct:"Fulfillment %", auditPct:"Audit %", finalScore:"Final Score" };
+    var DOCTOR_WISE_COL_LABEL = { totalConsults:"Total Consult", totalLead:"Total Lead", doctor:"Doctor Name", doctorType:"Doctor Type", count:"Audited", avgScore:"Avg Score", critical:"Critical Errors", orders:"Completed Consult", loginHrs:"Login Hrs", cph:"Consults / Hr", fulfillPct:"Fulfillment %", auditPct:"Audit %", finalScore:"Final Score" };
     Array.prototype.forEach.call(document.querySelectorAll("#doctorWiseTable .sort-arrow"), function(el){
       var col = el.getAttribute("data-arrow");
       if(col === state.doctorWiseSortCol){
@@ -1770,8 +1785,21 @@
     state.daCtx = {rows: combinedAuditRows, aud: dwAud, docTypes: dwDocTypes, live: auditLive};
     try { renderDoctorAllocation(); } catch(e){ if(window.console) console.error(e); }
     document.getElementById("doctorWiseBody").innerHTML = doctorWiseRows.length ? doctorWiseRows.map(function(d){
-      return '<tr><td>'+esc(d.doctor)+'</td><td>'+esc(d.doctorType)+'</td><td class="num tnum">'+fmtInt(d.count)+'</td><td class="num tnum">'+fmtPct(d.avgScore,0)+'</td><td class="num tnum"'+(d.critical?' style="color:var(--bad,#d9534f);font-weight:600"':'')+'>'+fmtInt(d.critical||0)+'</td><td class="num tnum">'+(d.orders===null?'—':fmtInt(d.orders))+'</td><td class="num tnum">'+(d.loginHrs===null||d.loginHrs===undefined?'—':d.loginHrs.toFixed(1))+'</td><td class="num tnum"'+(d.cph!==null?' title="'+fmtInt(d.orders)+' orders ÷ '+d.loginHrs.toFixed(1)+' login hrs · type top-quartile pace '+(d.cphRef?d.cphRef.toFixed(1):'—')+'/hr · productivity score '+(d.prodScore!==null?d.prodScore.toFixed(0):'—')+'"':'')+'>'+(d.cph===null?'—':d.cph.toFixed(1))+'</td><td class="num tnum" title="'+(d.totalConsults===null?'':fmtInt(d.orders)+' completed of '+fmtInt(d.totalConsults)+' total consults')+'">'+(d.fulfillPct===null?'—':fmtPct(d.fulfillPct,1))+'</td><td class="num tnum">'+(d.auditPct===null?'—':fmtPct(d.auditPct,1))+'</td><td class="num tnum" style="font-weight:700;color:'+(d.finalScore===null?'inherit':(d.finalScore>=85?'var(--good)':(d.finalScore>=75?'var(--warn)':'var(--crit)')))+'"'+(d.finalScore!==null?' title="'+Math.round(dwW*100)+'% × quality '+fmtPct(d.avgScore,1)+' + '+Math.round((1-dwW)*100)+'% × productivity '+d.prodScore.toFixed(0)+'"':'')+'>'+(d.finalScore===null?'—':d.finalScore.toFixed(1))+'</td></tr>';
-    }).join("") : '<tr><td colspan="11" class="empty-note">'+(auditLive ? "No audited doctors found for this range"+doctorWiseFilterMsg.replace(/^ Filtered to/, " for") : "Connecting to the live audit summary sheet…")+'</td></tr>';
+      var C = [];
+      C.push('<td>'+esc(d.doctor)+'</td>', '<td>'+esc(d.doctorType)+'</td>');
+      C.push('<td class="num tnum">'+(d.totalConsults===null||d.totalConsults===undefined?'—':fmtInt(d.totalConsults))+'</td>');
+      C.push('<td class="num tnum">'+(d.orders===null?'—':fmtInt(d.orders))+'</td>');
+      C.push('<td class="num tnum" title="'+(d.totalConsults===null?'':fmtInt(d.orders)+' completed of '+fmtInt(d.totalConsults)+' total consults')+'">'+(d.fulfillPct===null?'—':fmtPct(d.fulfillPct,1))+'</td>');
+      C.push('<td class="num tnum">'+(d.totalLead===null||d.totalLead===undefined?'—':fmtInt(d.totalLead))+'</td>');
+      C.push('<td class="num tnum">'+fmtInt(d.count)+'</td>');
+      C.push('<td class="num tnum">'+(d.auditPct===null?'—':fmtPct(d.auditPct,1))+'</td>');
+      C.push('<td class="num tnum"'+(d.critical?' style="color:var(--bad,#d9534f);font-weight:600"':'')+'>'+fmtInt(d.critical||0)+'</td>');
+      C.push('<td class="num tnum">'+fmtPct(d.avgScore,0)+'</td>');
+      C.push('<td class="num tnum">'+(d.loginHrs===null||d.loginHrs===undefined?'—':d.loginHrs.toFixed(1))+'</td>');
+      C.push('<td class="num tnum"'+(d.cph!==null?' title="'+fmtInt(d.orders)+' orders ÷ '+d.loginHrs.toFixed(1)+' login hrs · type top-quartile pace '+(d.cphRef?d.cphRef.toFixed(1):'—')+'/hr · productivity score '+(d.prodScore!==null?d.prodScore.toFixed(0):'—')+'"':'')+'>'+(d.cph===null?'—':d.cph.toFixed(1))+'</td>');
+      C.push('<td class="num tnum" style="font-weight:700;color:'+(d.finalScore===null?'inherit':(d.finalScore>=85?'var(--good)':(d.finalScore>=75?'var(--warn)':'var(--crit)')))+'"'+(d.finalScore!==null?' title="'+Math.round(dwW*100)+'% × quality '+fmtPct(d.avgScore,1)+' + '+Math.round((1-dwW)*100)+'% × productivity '+d.prodScore.toFixed(0)+'"':'')+'>'+(d.finalScore===null?'—':d.finalScore.toFixed(1))+'</td>');
+      return '<tr>'+C.join('')+'</tr>';
+    }).join("") : '<tr><td colspan="13" class="empty-note">'+(auditLive ? "No audited doctors found for this range"+doctorWiseFilterMsg.replace(/^ Filtered to/, " for") : "Connecting to the live audit summary sheet…")+'</td></tr>';
 
     if(combinedAuditRows){
       /* MTD banner — always current month through D-1, independent of the filter above (see
@@ -2171,8 +2199,9 @@
   /* rows for the Doctor-wise Excel (its own button and the "Download all" workbook) — Dr ID right after the name */
   function doctorWiseAoa(X){
     function r1(v){ return v===null||v===undefined||isNaN(v) ? "" : Math.round(v*10)/10; }
-    var head = ["Doctor Name","Dr ID","Doctor Type","Audits Completed","Avg Score %","Critical Errors","Orders","Login Hrs","Consults / Hr","Fulfillment %","Audit %","Productivity Score","Final Score"];
-    return [head].concat(X.rows.map(function(d){ return [d.doctor, d.drId||"", d.doctorType, d.count, r1(d.avgScore), d.critical||0, d.orders===null||d.orders===undefined?"":d.orders, r1(d.loginHrs), r1(d.cph), r1(d.fulfillPct), r1(d.auditPct), r1(d.prodScore), r1(d.finalScore)]; }));
+    var head = ["Doctor Name","Dr ID","Doctor Type","Total Consult","Completed Consult","Fulfillment %","Total Lead","Audited","Audit %","Critical Errors","Avg Score %","Login Hrs","Consults / Hr","Productivity Score","Final Score"];
+    function n(v){ return v===null||v===undefined ? "" : v; }
+    return [head].concat(X.rows.map(function(d){ return [d.doctor, d.drId||"", d.doctorType, n(d.totalConsults), n(d.orders), r1(d.fulfillPct), n(d.totalLead), d.count, r1(d.auditPct), d.critical||0, r1(d.avgScore), r1(d.loginHrs), r1(d.cph), r1(d.prodScore), r1(d.finalScore)]; }));
   }
   (function(){ var w=document.getElementById("dwWeight"); if(!w) return;
     try{ var sv=localStorage.getItem("dw_qual_w"); if(sv && w.querySelector('option[value="'+sv+'"]')){ w.value=sv; state.doctorWiseQualW=+sv; } }catch(e){}
@@ -2196,7 +2225,7 @@
     }
   });
   function alertNote(msg){ var el=document.getElementById("doctorWiseDesc"); if(el){ el.dataset.prev=el.textContent; el.textContent=msg; setTimeout(function(){ if(el.dataset.prev) el.textContent=el.dataset.prev; }, 2500); } }
-  var DOCTOR_WISE_SORT_DEFAULT_DIR = { doctor:"asc", doctorType:"asc", count:"desc", avgScore:"desc", critical:"desc", orders:"desc", loginHrs:"desc", cph:"desc", fulfillPct:"desc", auditPct:"desc", finalScore:"desc" };
+  var DOCTOR_WISE_SORT_DEFAULT_DIR = { doctor:"asc", doctorType:"asc", count:"desc", avgScore:"desc", critical:"desc", orders:"desc", loginHrs:"desc", cph:"desc", fulfillPct:"desc", auditPct:"desc", finalScore:"desc", totalConsults:"desc", totalLead:"desc" };
   Array.prototype.forEach.call(document.querySelectorAll("#doctorWiseTable th.sortable"), function(th){
     th.addEventListener("click", function(){
       var col = th.getAttribute("data-sort");
@@ -3206,7 +3235,7 @@
       var data = JSON.parse(jsonStr);
       var cols = data.table.cols.map(function(c, i){ return {letter: colIndexToLetter(i), label: (c.label||"").trim()}; });
       function find(re){ for(var i=0;i<cols.length;i++){ if(re.test(cols[i].label)) return cols[i].letter; } return null; }
-      var map = { appt: find(/date of appointment/i), audit: find(/date of audit/i) };
+      var map = { appt: find(/date of appointment/i), audit: find(/date of audit/i), name: find(/^doctor name$/i), id: find(/^dr id$/i) };
       if(!map.appt || !map.audit) throw new Error("could not resolve lead date columns for " + (src.sheet || src.gid));
       return map;
     });
@@ -3215,7 +3244,8 @@
     var floor = isoDateNDaysAgo(400);
     var base = src.gid ? ("gid=" + src.gid) : ("sheet=" + encodeURIComponent(src.sheet));
     return resolveLeadDateColumns(src).then(function(cols){
-      var tq = "select " + cols.appt + ", " + cols.audit + " where " + cols.appt + " >= date '" + floor + "' or " + cols.audit + " >= date '" + floor + "'";
+      var tq = "select " + cols.appt + ", " + cols.audit + (cols.name ? ", " + cols.name : "") + (cols.id ? ", " + cols.id : "") + " where " + cols.appt + " >= date '" + floor + "' or " + cols.audit + " >= date '" + floor + "'";
+      src._nameAt = cols.name ? 2 : -1; src._idAt = cols.id ? (cols.name ? 3 : 2) : -1;
       var url = "https://docs.google.com/spreadsheets/d/" + src.file + "/gviz/tq?tqx=out:json&" + base + "&tq=" + encodeURIComponent(tq);
       return sheetFetch(url + "&_ts=" + Date.now(), {cache:"no-store"}).then(function(r){
         if(!r.ok) throw new Error("http "+r.status);
@@ -3233,7 +3263,7 @@
         if(!iso || iso < floor) return;
         if(src.before && iso >= src.before) return;   /* PDS Cancellation old/new tab split by appointment date */
         if(src.from && iso < src.from) return;
-        out.push([iso, src.type, 1]);
+        out.push([iso, src.type, 1, src._nameAt>=0 && c[src._nameAt] ? String(c[src._nameAt].v||"") : "", src._idAt>=0 && c[src._idAt] ? String(c[src._idAt].v||"").trim() : ""]);
       });
       return out;
     }).catch(function(){ return []; }); /* one source failing shouldn't blank out the other four */
@@ -3255,6 +3285,8 @@
       }
       if(headerRowIdx===-1) return [];
       var idxAuditDate = idxAuditor - 1;
+      var hdrT = rows[headerRowIdx].map(function(h){ return h.trim().toLowerCase(); });
+      var idxName = hdrT.indexOf("doctor name"), idxId = hdrT.indexOf("dr id");
       var out = [];
       for(var i=headerRowIdx+1;i<rows.length;i++){
         var r = rows[i]; if(!r || r.length<2) continue;
@@ -3262,7 +3294,7 @@
         var auditIso = parseDateMDY(r[idxAuditDate]);
         var iso = apptIso || (auditIso ? addDaysIso(auditIso, -1) : null); /* D-1 rule: lead dated by its appointment; an audited row with no appointment date on record falls back to (audit date − 1) */
         if(!iso || iso < floor) continue;
-        out.push([iso, src.type, 1]);
+        out.push([iso, src.type, 1, idxName>=0 ? (r[idxName]||"") : "", idxId>=0 ? String(r[idxId]||"").trim() : ""]);
       }
       return out;
     }).catch(function(){ return []; }); /* one source failing shouldn't blank out the other four */
