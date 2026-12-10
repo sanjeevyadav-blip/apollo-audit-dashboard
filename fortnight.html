@@ -76,7 +76,7 @@
       <span class="mark">APOLLO 24|7</span>
       <div>
         <h1>Fortnightly Review</h1>
-        <p>Page 3 &middot; each month split into two fortnights since August 2026 (1&ndash;15 and 16&ndash;end by default) &middot; what changed between the last two fortnights, and why</p>
+        <p>Page 3 &middot; 15-day fortnights since August 2026, starting on the date you pick &middot; what changed between the two latest fortnights, and why</p>
       </div>
     </div>
     <div class="top-meta">
@@ -86,10 +86,10 @@
     </div>
   </header>
 
-  <p class="page-intro" style="font-size:13px;color:var(--ink-soft);margin:0 0 14px;max-width:1100px">Each month is split into two fortnights: <b>1&ndash;15</b> and <b>16&ndash;end</b>. Every number uses the same scoring as the Compliance Scorecard (100 minus points lost: critical errors &times;6, High tickets per 1,000 orders &times;4, Medium &times;2, other audit misses &times;1). Pick a fortnight and what to compare it with; by default the latest complete fortnight is compared with the one before. Change <b>2nd fortnight starts on day</b> (for example 15 for 1&ndash;14 / 15&ndash;end) and every number, table and insight on the page is recalculated.</p>
+  <p class="page-intro" style="font-size:13px;color:var(--ink-soft);margin:0 0 14px;max-width:1100px">Pick the date a fortnight starts on. That date and the next 14 days are the <b>current fortnight</b>; the 15 days before it are the <b>last fortnight</b> (for example, start 15 Nov: last = 31 Oct &ndash; 14 Nov, current = 15 &ndash; 29 Nov). Every earlier fortnight steps back 15 days at a time to August 2026, and every number, table, chart and insight on the page follows the date you pick. Scoring is the same as the Compliance Scorecard (100 minus points lost: critical errors &times;6, High tickets per 1,000 orders &times;4, Medium &times;2, other audit misses &times;1). You can also compare with any other fortnight.</p>
 
   <div class="periodbar">
-    <div class="fsel"><span class="lbl">2nd fortnight starts on day</span><input type="number" id="fnSplit" min="2" max="28" value="16" aria-label="Second fortnight starts on day" style="width:62px;font-family:var(--font-mono);font-size:11.5px;border:1px solid var(--line-strong);border-radius:6px;padding:4px 7px;background:var(--surface);color:var(--ink)"></div>
+    <div class="fsel"><span class="lbl">Fortnight starts on</span><input type="date" id="fnStart" aria-label="Fortnight starts on" style="font-family:var(--font-mono);font-size:11.5px;border:1px solid var(--line-strong);border-radius:6px;padding:4px 7px;background:var(--surface);color:var(--ink)"></div>
     <div class="fsel"><span class="lbl">Fortnight</span><select id="fnSel" aria-label="Fortnight"></select></div>
     <div class="fsel"><span class="lbl">Compare with</span><select id="fnCmp" aria-label="Compare with"></select></div>
     <span class="range" id="rangeLabel"></span>
@@ -98,7 +98,7 @@
   <div id="note"></div>
   <div id="content"><div class="loading">Reading the audit, ticket and order sheets…</div></div>
 
-  <footer style="margin-top:30px">Fortnights run from the 1st to the day before the chosen split day, and from the split day to the last day of each month (1&ndash;15 and 16&ndash;end by default). A fortnight that is still running is marked <b>(to date)</b> and compared on rates (per 1,000 orders, % of audits), so a part-fortnight can be compared with a full one. Audits are dated by Date of Audit; consults and orders use the D&minus;1 rule, same as every other page. Past fortnights read the past-data sheets listed in the backup list.</footer>
+  <footer style="margin-top:30px">Each fortnight is 15 days: the chosen start date plus the next 14 days, with earlier fortnights stepping back 15 days at a time (default start: the latest complete 1&ndash;15 or 16&ndash;end half-month). A fortnight that is still running is marked <b>(to date)</b> and compared on rates (per 1,000 orders, % of audits), so a part-fortnight can be compared with a full one. Audits are dated by Date of Audit; consults and orders use the D&minus;1 rule, same as every other page. Past fortnights read the past-data sheets listed in the backup list.</footer>
 </div>
 
 <script src="cc-core.js?v=20261208b"></script>
@@ -106,8 +106,12 @@
 (function(){
   "use strict";
   var U = CC.util, DATA = null, FN = [], RS = [], SELI = -1, CMPI = -1;
-  var SPLIT = 16;   /* day the second fortnight starts (1..SPLIT-1, SPLIT..end); changeable on the page */
-  try{ var sv=+localStorage.getItem("fn_split"); if(sv>=2 && sv<=28) SPLIT=sv; }catch(e){}
+  /* ANCHOR = the chosen start date. The current fortnight is ANCHOR .. ANCHOR+14 (15 days); the one before is the
+     15 days before it (ANCHOR-15 .. ANCHOR-1), and so on back to August 2026 / forward to the latest data day. */
+  var ANCHOR = null;
+  try{ var sa=localStorage.getItem("fn_anchor"); if(/^\d{4}-\d{2}-\d{2}$/.test(sa||"")) ANCHOR=sa; }catch(e){}
+  function addD(iso, n){ return U.addDaysIso(iso, n); }
+  function dshort(iso){ return (+iso.slice(8,10))+" "+MON[+iso.slice(5,7)-1]; }
   function pad(n){ return (n<10?"0":"")+n; }
   var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -124,16 +128,21 @@
   function monthEnd(ym){ return new Date(Date.UTC(+ym.slice(0,4), +ym.slice(5,7), 0)).toISOString().slice(0,10); }
   function nextMonth(ym){ var y=+ym.slice(0,4), m=+ym.slice(5,7)+1; if(m>12){ m=1; y++; } return y+"-"+(m<10?"0":"")+m; }
 
-  /* every fortnight from the first data month to the latest data day */
+  /* 15-day fortnights on a grid through ANCHOR: ..., ANCHOR-15 .. ANCHOR-1, ANCHOR .. ANCHOR+14, ANCHOR+15 .. */
+  function defaultAnchor(D){   /* latest complete half-month (1-15 or 16-end), as before */
+    var t=D.through, ym=t.slice(0,7), d=+t.slice(8,10);
+    if(d >= +monthEnd(ym).slice(8,10)) return ym+"-16";
+    if(d >= 15) return ym+"-01";
+    var y=+ym.slice(0,4), m=+ym.slice(5,7)-1; if(m<1){ m=12; y--; } return y+"-"+pad(m)+"-16";
+  }
   function fortnights(D){
-    var out=[], last=D.through; if(!last) return out;
-    for(var ym=CC.CFG.FIRST_MONTH; ym<=last.slice(0,7); ym=nextMonth(ym)){
-      var me=monthEnd(ym), mn=MON[+ym.slice(5,7)-1];
-      [[ym+"-01", ym+"-"+pad(SPLIT-1), "1–"+(SPLIT-1)+" "+mn, mn+" H1"], [ym+"-"+pad(SPLIT), me, SPLIT+"–"+(+me.slice(8,10))+" "+mn, mn+" H2"]].forEach(function(h){
-        if(h[0] > last) return;
-        var e = h[1] > last ? last : h[1];
-        out.push({start:h[0], end:e, fullEnd:h[1], partial:e<h[1], label:h[2]+" "+ym.slice(0,4)+(e<h[1]?" (to "+(+e.slice(8,10))+" "+mn+")":""), short:h[2]+(e<h[1]?"*":""), key:h[3]});
-      });
+    var out=[], last=D.through, first=CC.CFG.FIRST_MONTH+"-01"; if(!last) return out;
+    if(!ANCHOR || ANCHOR>last || ANCHOR<addD(first,15)) ANCHOR=defaultAnchor(D);
+    var st=ANCHOR; while(addD(st,-15) >= first) st=addD(st,-15);
+    for(; st<=last; st=addD(st,15)){
+      var fe=addD(st,14), e = fe>last ? last : fe, cross = st.slice(5,7)!==fe.slice(5,7);
+      var lbl = cross ? dshort(st)+" – "+dshort(fe) : (+st.slice(8,10))+"–"+(+fe.slice(8,10))+" "+MON[+st.slice(5,7)-1];
+      out.push({start:st, end:e, fullEnd:fe, partial:e<fe, label:lbl+" "+fe.slice(0,4)+(e<fe?" (to "+dshort(e)+")":""), short:lbl+(e<fe?"*":""), key:dshort(st)});
     }
     return out;
   }
@@ -204,9 +213,9 @@
     pts.forEach(function(p,k){ var f=FN[p.i], sel=p.i===SELI, cm=p.i===CMPI;
       s+='<g class="fnpt" data-i="'+p.i+'" style="cursor:pointer"><title>'+esc(f.label)+': '+f1(p.v)+'</title><circle cx="'+X(k).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="'+(sel?6:4.5)+'" fill="'+(sel?'var(--accent)':cm?'var(--surface)':'var(--accent)')+'" stroke="'+(cm?'var(--accent)':'var(--surface)')+'" stroke-width="2"'+(p.inc?' stroke-dasharray="2 2"':'')+'/>'+
         ((sel||cm)?'<text x="'+X(k).toFixed(1)+'" y="'+(Y(p.v)-10).toFixed(1)+'" text-anchor="middle" style="fill:var(--ink);font-weight:600">'+f1(p.v)+'</text>':'')+'</g>';
-      if(k%2===0 || pts.length<=10) s+='<text x="'+X(k).toFixed(1)+'" y="'+(H-B+16)+'" text-anchor="middle">'+esc(f.key.replace(" H1","·1").replace(" H2","·2"))+'</text>';
+      if(k%2===0 || pts.length<=10) s+='<text x="'+X(k).toFixed(1)+'" y="'+(H-B+16)+'" text-anchor="middle">'+esc(f.key)+'</text>';
     });
-    s+='<text x="'+L+'" y="'+(H-4)+'">·1 = 1–'+(SPLIT-1)+' &nbsp; ·2 = '+SPLIT+'–end &nbsp; filled = selected &nbsp; hollow = compared with</text>';
+    s+='<text x="'+L+'" y="'+(H-4)+'">each point = 15 days from the date shown &nbsp; filled = selected &nbsp; hollow = compared with</text>';
     return s+'</svg>';
   }
 
@@ -441,7 +450,7 @@
     s+='<g class="grid">'+tk.map(function(t){ return '<line x1="'+L+'" x2="'+(W-Rm)+'" y1="'+Y(t).toFixed(1)+'" y2="'+Y(t).toFixed(1)+'"/>'; }).join("")+'</g>';
     s+=tk.map(function(t){ return '<text x="'+(L-6)+'" y="'+(Y(t)+3.5).toFixed(1)+'" text-anchor="end">'+fmt(t)+'</text>'; }).join("");
     if(SELI>=0) s+='<line x1="'+X(SELI).toFixed(1)+'" x2="'+X(SELI).toFixed(1)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--accent)" stroke-dasharray="3 3" opacity=".6"/>';
-    FN.forEach(function(f,i){ if((W>400 && n<=10) || i%2===(n-1)%2) s+='<text x="'+X(i).toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle">'+esc(f.key.replace(" H1","·1").replace(" H2","·2"))+'</text>'; });
+    FN.forEach(function(f,i){ if((W>400 && n<=10) || i%2===(n-1)%2) s+='<text x="'+X(i).toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle">'+esc(f.key)+'</text>'; });
     series.forEach(function(sr){ var seg=[], segs=[];
       sr.vals.forEach(function(v,i){ if(v==null||isNaN(v)){ if(seg.length) segs.push(seg); seg=[]; } else seg.push([X(i),Y(v),v,i]); }); if(seg.length) segs.push(seg);
       segs.forEach(function(g){ if(g.length>1) s+='<polyline fill="none" stroke="'+sr.color+'" stroke-width="2" points="'+g.map(function(p){ return p[0].toFixed(1)+','+p[1].toFixed(1); }).join(" ")+'"/>'; });
@@ -464,7 +473,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(".fnpt"), function(g){ g.addEventListener("click", function(){ pick(+g.dataset.i); }); });
     Array.prototype.forEach.call(document.querySelectorAll("[data-proj]"), function(b){ b.addEventListener("click", function(){ PROJ_SEL=b.dataset.proj; var y=window.scrollY; render(); window.scrollTo(0,y); }); });
   }
-  function pick(i){ if(i<1) return; SELI=i; CMPI=i-1; fillSelects(); var y=window.scrollY; render(); window.scrollTo(0,y); }
+  function pick(i){ if(i<1) return; SELI=i; CMPI=i-1; document.getElementById("fnStart").value=FN[i].start; fillSelects(); var y=window.scrollY; render(); window.scrollTo(0,y); }
   function fillSelects(){
     var o=''; for(var i=FN.length-1;i>=1;i--) o+='<option value="'+i+'"'+(i===SELI?' selected':'')+'>'+esc(FN[i].label)+'</option>';
     document.getElementById("fnSel").innerHTML=o;
@@ -485,14 +494,15 @@
     DATA=d; setStatus(); FN=fortnights(d);
     if(FN.length<2){ document.getElementById("content").innerHTML='<div class="panel empty">Not enough data yet for two fortnights.</div>'; return; }
     RS=FN.map(function(f){ return CC.compute(DATA, f.start, f.end); });
-    if(SELI<0 || SELI>=FN.length){ var lastFull=-1; for(var i=FN.length-1;i>=1;i--){ if(!FN[i].partial && RS[i].overall!=null){ lastFull=i; break; } } SELI = lastFull>0 ? lastFull : FN.length-1; CMPI=SELI-1; }
+    if(SELI<0 || SELI>=FN.length){ SELI=0; FN.forEach(function(f,i){ if(f.start===ANCHOR) SELI=i; }); if(SELI<1) SELI=Math.min(1,FN.length-1); CMPI=SELI-1; }
+    var fs=document.getElementById("fnStart"); fs.min=addD(CC.CFG.FIRST_MONTH+"-01",15); fs.max=d.through; fs.value=FN[SELI].start;
     fillSelects();
     if(!wired){ wired=true;
-      document.getElementById("fnSel").addEventListener("change", function(){ SELI=+this.value; CMPI=SELI-1; fillSelects(); render(); });
+      document.getElementById("fnSel").addEventListener("change", function(){ SELI=+this.value; CMPI=SELI-1; document.getElementById("fnStart").value=FN[SELI].start; fillSelects(); render(); });
       document.getElementById("fnCmp").addEventListener("change", function(){ CMPI=+this.value; render(); });
-      var sp=document.getElementById("fnSplit"); sp.value=SPLIT;
-      sp.addEventListener("change", function(){ var v=Math.round(+sp.value); if(!(v>=2 && v<=28)){ sp.value=SPLIT; return; }
-        SPLIT=v; try{ localStorage.setItem("fn_split", String(v)); }catch(e){} SELI=-1; onData(DATA); });
+      var sp=document.getElementById("fnStart");
+      sp.addEventListener("change", function(){ var v=sp.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(v) || v<sp.min || v>sp.max){ sp.value=FN[SELI].start; return; }
+        ANCHOR=v; try{ localStorage.setItem("fn_anchor", v); }catch(e){} SELI=-1; onData(DATA); });
     }
     render();
   }
