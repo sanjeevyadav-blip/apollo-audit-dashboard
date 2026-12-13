@@ -54,7 +54,7 @@
   <footer id="sources"></footer>
 </div>
 
-<script src="cc-core.js?v=20261208b"></script>
+<script src="cc-core.js?v=20261213a"></script>
 <script>
 (function(){
   "use strict";
@@ -199,8 +199,8 @@
   function setStatus(){
     var st=DATA.status, bad=Object.keys(st).filter(function(k){ return st[k]!=="ok"; });
     var chip=document.getElementById("status"); chip.className="status-chip"+(bad.length?" warn":"");
-    var pend=DATA.auditPending||[], fail=DATA.auditFailed||[]; if(pend.length) chip.className="status-chip off";
-    document.getElementById("statusText").textContent = pend.length ? "Live · loading "+pend.join(" & ")+" audits…" : fail.length ? "Partially live · "+fail.join(" & ")+" audits not read" : (bad.length ? "Partially live" : "Live from Google Sheets");
+    var pend=DATA.auditPending||[], fail=DATA.auditFailed||[]; if(pend.length||DATA.savedAt) chip.className="status-chip off";
+    document.getElementById("statusText").textContent = DATA.savedAt ? "Saved copy from "+DATA.savedAt.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+" · refreshing live data…" : pend.length ? "Live · loading "+pend.join(" & ")+" audits…" : fail.length ? "Partially live · "+fail.join(" & ")+" audits not read" : (bad.length ? "Partially live" : "Live from Google Sheets");
     chip.title = Object.keys(st).map(function(k){ return k+": "+st[k]; }).join("\n");
     document.getElementById("through").textContent = U.dateLabel(DATA.through)+(DATA.ordersThrough&&DATA.ordersThrough<DATA.through?" · orders to "+U.dateLabel(DATA.ordersThrough):"");
   }

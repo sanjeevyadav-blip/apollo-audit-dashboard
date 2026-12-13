@@ -83,11 +83,31 @@
     {type:"WLP - Non Pharma", file:"1PL-yTfCm6ZJa2gOtcXV_C1clCK0DSMY844FxtnDhckw", sheet:"BS WLP from Feb 2026", headers:0}
   ];
   var ARCHIVE_CANCEL = {file:"13GgExKCC_7Gstbwl-TOSSSvNzuQ7YNDFvs5KvR903fc", sheet:"PDS Cancellation Sheet"};
-  /* archived sheets don't change: cache what was read for 24 h in this browser and read them one at a time (less load on Google) */
+  /* archived sheets don't change: cache what was read for 7 days in this browser */
   function arcIdb(){ return new Promise(function(res,rej){ if(!window.indexedDB) return rej(new Error("no idb")); var q; try{ q=indexedDB.open("apollo_archive",1); }catch(e){ return rej(e); } q.onupgradeneeded=function(){ q.result.createObjectStore("kv"); }; q.onsuccess=function(){ res(q.result); }; q.onerror=function(){ rej(q.error); }; }); }
-  function arcCacheGet(key){ return arcIdb().then(function(db){ return new Promise(function(res){ try{ var q=db.transaction("kv").objectStore("kv").get(key); q.onsuccess=function(){ var v=q.result; res(v && (Date.now()-v.t)<86400000 ? v.d : null); }; q.onerror=function(){ res(null); }; }catch(e){ res(null); } }); }).catch(function(){ return null; }); }
+  function arcCacheGet(key){ return arcIdb().then(function(db){ return new Promise(function(res){ try{ var q=db.transaction("kv").objectStore("kv").get(key); q.onsuccess=function(){ var v=q.result; res(v && (Date.now()-v.t)<7*86400000 ? v.d : null); }; q.onerror=function(){ res(null); }; }catch(e){ res(null); } }); }).catch(function(){ return null; }); }
   function arcCachePut(key, d){ return arcIdb().then(function(db){ try{ db.transaction("kv","readwrite").objectStore("kv").put({t:Date.now(), d:d}, key); }catch(e){} }).catch(function(){}); }
-  function arcSeq(list, fn, failVal){ var out=[], p=Promise.resolve(); list.forEach(function(x,i){ p=p.then(function(){ /* a past sheet that doesn't answer in 45s counts as failed, so one slow file can't hold up the page */ return Promise.race([fn(x,i), new Promise(function(res){ setTimeout(function(){ res(failVal===undefined?null:failVal); }, 45000); })]); }).then(function(v){ out[i]=v; }); }); return p.then(function(){ return out; }); }
+  /* read past sheets several at a time (was one at a time — that alone cost ~25 s); a sheet that doesn't answer in 45 s counts as failed */
+  function arcSeq(list, fn, failVal, limit){ limit=limit||6; var out=new Array(list.length), next=0;
+    function worker(){ if(next>=list.length) return Promise.resolve(); var i=next++;
+      return Promise.race([Promise.resolve().then(function(){ return fn(list[i],i); }), new Promise(function(res){ setTimeout(function(){ res(failVal===undefined?null:failVal); }, 45000); })])
+        .then(function(v){ out[i]=v; }, function(){ out[i]=failVal===undefined?null:failVal; }).then(worker); }
+    var w=[]; for(var k=0;k<Math.min(limit,list.length);k++) w.push(worker()); return Promise.all(w).then(function(){ return out; }); }
+  /* COLUMN PLANS. Every sheet used to be read twice: a "select * limit 1" header probe (17-18 s on the main audit
+     workbook), then the real query. The column letters found by the probe are now kept (seeded below, then learned in
+     this browser), and the header row that comes back with the real query is checked against the saved labels — if a
+     sheet's columns ever move, the check fails and the page probes again and saves the new plan. */
+  var PLAN_LS="cc_plan_v1", PLAN_SEED=/*PLAN_SEED (13 Dec 2026)*/{"ck|1GUocnux4UV3hDTs0fgQuRF9HHN1VJo4sj1j2kd4YkMA|Non Pharma Audit Sheet|3":{"sel":"N,O,AT,I,A,P,Q","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"ck|15S35EFbog1e00UwEByq0bQomvaw5OaBrHCkib_vHXzQ|PDS-Mounjaro|0":{"sel":"K,L,AO,H,A,M,N","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"cx|1AACuecSEz3JvPZPSwpzCj6XVWEkF8kY6NWlYHGZi7cY|gid=909502922":{"sel":"U,A,X,V,W","lab":["Date of Audit","Date of appointment","Auditor Name","Audit start Time","Audit End Time"],"at":[0,1,2,3,4]},"cx|1AACuecSEz3JvPZPSwpzCj6XVWEkF8kY6NWlYHGZi7cY|sheet=PDS_Cancellation_Sheet_2":{"sel":"X,A,AA,Y,Z","lab":["Date of Audit","Date of appointment","Auditor Name","Audit start Time","Audit End Time"],"at":[0,1,2,3,4]},"ck|1GUocnux4UV3hDTs0fgQuRF9HHN1VJo4sj1j2kd4YkMA|PDS Audit Sheet|3":{"sel":"N,O,AJ,J,A,P,Q","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"cx|13GgExKCC_7Gstbwl-TOSSSvNzuQ7YNDFvs5KvR903fc|sheet=PDS%20Cancellation%20Sheet":{"sel":"U,A,X,V,W","lab":["Date of Audit","Date of appointment","Auditor Name","Audit start Time","Audit End Time"],"at":[0,1,2,3,4]},"md|1KlB3BOa5VRWux7_6ZTJyP13rA9SRtYoLrBjvtLUcaKU|544383008":{"n":"A","d":"B","c":"C","f":"D","r":"E","s":"F","lab":["ticket_date","category","status"]},"ck|15S35EFbog1e00UwEByq0bQomvaw5OaBrHCkib_vHXzQ|BS WLP Audits|0":{"sel":"J,K,AN,G,A,L,M","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"cs|10uJxWSe0jWpfuJRA5girKGafhm7y_GLEw1tW5zz_hHg|1752463132":{"isDate":true,"d":"A","t":"B","s":"C","n":"F","lab":["Date","Consult_Type","Status"]},"ck|1oAGOQkq4Oi67JhhlS1f8mzdlclgIkScaNZ7e5dcLtw8|PDS Audit Sheet|3":{"sel":"N,O,AJ,J,A,P,Q","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"ck|1XCoF7l4JQErbJZ5YjOgFZrxFQG4yj0zTLkj5JaNHApQ|PDS Audit Sheet|3":{"sel":"N,O,AJ,J,A,P,Q","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"cs|10uJxWSe0jWpfuJRA5girKGafhm7y_GLEw1tW5zz_hHg|874680989":{"isDate":false,"d":"A","t":"B","s":"C","n":"F","lab":["Date","Consult_Type","Status"]},"ck|1oAGOQkq4Oi67JhhlS1f8mzdlclgIkScaNZ7e5dcLtw8|Non Pharma Audit Sheet|3":{"sel":"N,O,AT,I,A,P,Q","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"ck|1QEL3Qz4N13IBtnDAgR0FjM_TowXZ5MR4kmPnjt4c3SU|PDS Audit Sheet|3":{"sel":"N,O,AJ,J,A,P,Q","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"ck|1GFnfg-l2iRhTXQMJ6s3LL0YtiSnRK_0WD6AVrLYYkGY|PDS Audit Sheet|3":{"sel":"N,O,AJ,J,A,P,Q","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"ck|1JgnvytRhNYKEyRepjo9mQC2xn0xXT4JWK6j3Vy0SxFY|PDS Audit Sheet|3":{"sel":"N,O,AJ,J,A,P,Q","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"ck|1GUocnux4UV3hDTs0fgQuRF9HHN1VJo4sj1j2kd4YkMA|WLP_Audit_PDS-Mounjaro_Import|0":{"sel":"K,L,AO,H,A,M,N","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"ck|1XCoF7l4JQErbJZ5YjOgFZrxFQG4yj0zTLkj5JaNHApQ|Non Pharma Audit Sheet|3":{"sel":"N,O,AT,I,A,P,Q","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"ck|1QEL3Qz4N13IBtnDAgR0FjM_TowXZ5MR4kmPnjt4c3SU|Non Pharma Audit Sheet|3":{"sel":"N,O,AT,I,A,P,Q","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"ck|1evS7P62DSEsrOed1Zf4T_Etf1QIRoIFchuA3YeYJtls|Non Pharma Audit Sheet|3":{"sel":"N,O,AT,I,A,P,Q","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"ck|1GFnfg-l2iRhTXQMJ6s3LL0YtiSnRK_0WD6AVrLYYkGY|Non Pharma Audit Sheet|3":{"sel":"N,O,AT,I,A,P,Q","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"ck|1PL-yTfCm6ZJa2gOtcXV_C1clCK0DSMY844FxtnDhckw|PDS Mounjaro Audits from Jun 26|0":{"sel":"K,L,AO,H,A,M,N","lab":["Date of Audit","Auditor Name","Remarks","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6},"ck|1PL-yTfCm6ZJa2gOtcXV_C1clCK0DSMY844FxtnDhckw|BS WLP from Feb 2026|0":{"sel":"J,K,AN,G,A,L,M","lab":["Date of Audit","Auditor Name","Attained %","Doctor Type","Date of Appointment","Audit start Time","Audit End Time"],"it":true,"pAt":4,"sAt":5,"eAt":6}}/*END_SEED*/;
+  function planAll(){ try{ return JSON.parse(localStorage.getItem(PLAN_LS)||"{}")||{}; }catch(e){ return {}; } }
+  function planGet(k){ var m=planAll(); return m[k]||PLAN_SEED[k]||null; }
+  function planPut(k,p){ try{ var m=planAll(); m[k]=p; localStorage.setItem(PLAN_LS, JSON.stringify(m)); }catch(e){} }
+  function mismatch(){ var e=new Error("sheet columns moved"); e.planMismatch=true; return e; }
+  function sameLabels(got, want){ if(!got||got.length<want.length) return false; for(var i=0;i<want.length;i++){ if(String(got[i]==null?"":got[i]).trim()!==String(want[i]==null?"":want[i]).trim()) return false; } return true; }
+  function withPlan(key, probe, makePlan, run){
+    function fresh(){ return probe().then(function(h){ var np=makePlan(h); planPut(key, np); return run(np, false); }); }
+    var p=planGet(key); if(!p) return fresh();
+    return run(p, true).catch(function(e){ if(e && e.planMismatch) return fresh(); throw e; });
+  }
   /* past sheets are cached one by one (24 h), so one sheet that won't answer doesn't force the others to be re-read */
   function loadArchiveOne(s){ var key="cc_v7|"+s.file+"|"+s.sheet;
     return arcCacheGet(key).then(function(hit){ if(hit) return hit;
@@ -187,14 +207,19 @@
   }
   function loadTicketsMedicine(){
     /* summed server-side: one row per day x category x status (the tab has ~25k ticket rows) */
-    return gvizJson(CFG.FILE_TICKETS, "gid="+CFG.GID_TICKETS_MED, "select * limit 1").then(function(j){
-      var L={}; j.table.cols.forEach(function(c,i){ var l=(c.label||"").trim().toLowerCase(), x=colLetter(i);
-        if(l==="ticket_date") L.d=x; else if(l==="category") L.c=x; else if(l==="status") L.s=x; else if(l==="ticket_no") L.n=x;
+    var base="gid="+CFG.GID_TICKETS_MED;
+    return withPlan("md|"+CFG.FILE_TICKETS+"|"+CFG.GID_TICKETS_MED, function(){ return gvizJson(CFG.FILE_TICKETS, base, "select * limit 1"); }, function(j){
+      var L={}, lab={}; j.table.cols.forEach(function(c,i){ var l=(c.label||"").trim().toLowerCase(), x=colLetter(i);
+        if(l==="ticket_date"){ L.d=x; lab.d=c.label; } else if(l==="category"){ L.c=x; lab.c=c.label; } else if(l==="status"){ L.s=x; lab.s=c.label; } else if(l==="ticket_no") L.n=x;
         else if(l==="first_response_time_in_hrs") L.f=x; else if(l==="resolution_time") L.r=x; });
       if(!L.d||!L.c||!L.n) throw new Error("Medicine tab columns not found");
-      return gvizJson(CFG.FILE_TICKETS, "gid="+CFG.GID_TICKETS_MED,
+      L.lab=[lab.d, lab.c].concat(L.s?[lab.s]:[]); return L;
+    }, function(L, cached){
+      return gvizJson(CFG.FILE_TICKETS, base,
         "select "+L.d+","+L.c+","+(L.s||L.c)+",count("+L.n+")"+(L.f?",sum("+L.f+"),count("+L.f+")":"")+(L.r?",sum("+L.r+"),count("+L.r+")":"")+
-        " where "+L.d+" is not null group by "+L.d+","+L.c+(L.s?","+L.s:""));
+        " where "+L.d+" is not null group by "+L.d+","+L.c+(L.s?","+L.s:"")).then(function(j){
+        if(cached && !sameLabels((j.table.cols||[]).map(function(c){ return c.label; }), L.lab)) throw mismatch();
+        return j; });
     }).then(function(j){
       var out=[];
       (j.table.rows||[]).forEach(function(row){
@@ -223,35 +248,45 @@
   }
   /* Scored audits: {type, date, score(0-1)} by Date of Audit */
   function loadChecklist(src){
-    var base="sheet="+encodeURIComponent(src.sheet);
-    return gvizCsv(src.file, base, "select * limit 1", src.headers).then(function(h){
-      var hdr=fixHdr((h[0]||[]).map(function(x){ return String(x).trim(); }), src);
+    var base="sheet="+encodeURIComponent(src.sheet), key="ck|"+src.file+"|"+src.sheet+"|"+(src.headers||0);
+    return withPlan(key, function(){ return gvizCsv(src.file, base, "select * limit 1", src.headers); }, function(h){
+      var raw=(h[0]||[]).map(function(x){ return String(x).trim(); }), hdr=fixHdr(raw, src);
       var ia=findIdx(hdr,/^date of audit$/i), iu=findIdx(hdr,/^auditor name$/i), is=findIdx(hdr,/^attained %$/i), it=findIdx(hdr,/^doctor type$/i), ip=findIdx(hdr,/^date of appointment/i);
       if(ia<0||iu<0||is<0) throw new Error("columns not found in "+src.sheet);
       var cols=[ia,iu,is].concat(it>=0?[it]:[]), pAt=-1; if(ip>=0){ pAt=cols.length; cols.push(ip); }
       var ist=findIdx(hdr,/^audit start time/i), ien=findIdx(hdr,/^audit end time/i); if(ist<0) ist=iu+1; if(ien<0) ien=iu+2;
       var sAt=cols.length; cols.push(ist); var eAt=cols.length; cols.push(ien);
-      var sel=cols.map(colLetter).join(",");
-      return gvizCsv(src.file, base, "select "+sel, src.headers).then(function(rows){
-        var out=[], leads={};
+      return {sel:cols.map(colLetter).join(","), lab:cols.map(function(i){ return raw[i]||""; }), it:it>=0, pAt:pAt, sAt:sAt, eAt:eAt};
+    }, function(P, cached){
+      return gvizCsv(src.file, base, "select "+P.sel, src.headers).then(function(rows){
+        if(cached && !sameLabels(rows[0], P.lab)) throw mismatch();
+        var out=[], leads={}, pAt=P.pAt, sAt=P.sAt, eAt=P.eAt, it=P.it;
         for(var i=1;i<rows.length;i++){ var r=rows[i]; if(!r) continue;
           if(pAt>=0){ var pd=parseAnyDate(r[pAt]); if(pd) leads[pd]=(leads[pd]||0)+1; }   /* Total Lead: every row, by Date of Appointment */
           var d=parseAnyDate(r[0]), au=canonicalAuditorName(r[1]); if(!d||!au) continue;
-          out.push({type:src.type, date:d, score:parsePct(r[2]), dtype:(it>=0?(r[3]||"").trim():"")||"—", au:au, min:auditMinutes(r[sAt], r[eAt])}); }
+          out.push({type:src.type, date:d, score:parsePct(r[2]), dtype:(it?(r[3]||"").trim():"")||"—", au:au, min:auditMinutes(r[sAt], r[eAt])}); }
         out.leads=leads;
         return out;
       });
     });
   }
+  /* only the 5 columns used (the tabs are 1-3 MB each as a full export) */
   function loadCancellationTab(base, file){
-    return gvizCsv(file||CFG.FILE_CANCEL, base, "select *", 0).then(function(rows){
-      var hdr=rows[0].map(function(x){ return String(x).trim(); });
-      var ia=findIdx(hdr,/^date of audit$/i), ip=findIdx(hdr,/^date of appointment/i), iu=findIdx(hdr,/^auditor name$/i), ist=findIdx(hdr,/^audit start time/i), ien=findIdx(hdr,/^audit end time/i);
-      if(ia<0) throw new Error("cancellation columns not found");
-      var out=[];
-      for(var i=1;i<rows.length;i++){ var r=rows[i]; if(!r) continue;
-        out.push({a:parseAnyDate(r[ia]), p:ip>=0?parseAnyDate(r[ip]):null, au:iu>=0?(r[iu]||"").trim():"", min:(ist>=0&&ien>=0)?auditMinutes(r[ist], r[ien]):null}); }
-      return out;
+    file=file||CFG.FILE_CANCEL; var key="cx|"+file+"|"+base;
+    return withPlan(key, function(){ return gvizCsv(file, base, "select * limit 1", 0); }, function(h){
+      var hdr=(h[0]||[]).map(function(x){ return String(x).trim(); });
+      var ix=[findIdx(hdr,/^date of audit$/i), findIdx(hdr,/^date of appointment/i), findIdx(hdr,/^auditor name$/i), findIdx(hdr,/^audit start time/i), findIdx(hdr,/^audit end time/i)];
+      if(ix[0]<0) throw new Error("cancellation columns not found");
+      var cols=[], at=ix.map(function(i){ if(i<0) return -1; cols.push(i); return cols.length-1; });
+      return {sel:cols.map(colLetter).join(","), lab:cols.map(function(i){ return hdr[i]; }), at:at};
+    }, function(P, cached){
+      return gvizCsv(file, base, "select "+P.sel, 0).then(function(rows){
+        if(cached && !sameLabels(rows[0], P.lab)) throw mismatch();
+        var a=P.at, out=[];
+        for(var i=1;i<rows.length;i++){ var r=rows[i]; if(!r) continue;
+          out.push({a:parseAnyDate(r[a[0]]), p:a[1]>=0?parseAnyDate(r[a[1]]):null, au:a[2]>=0?(r[a[2]]||"").trim():"", min:(a[3]>=0&&a[4]>=0)?auditMinutes(r[a[3]], r[a[4]]):null}); }
+        return out;
+      });
     });
   }
   function loadCancellation(){
@@ -274,14 +309,18 @@
   /* Completed consults per day x project (same rules as the audit dashboard's Total Consult):
      Completed only; WLP - Non Pharma (GLP) at booked level; PDS Cancellation = PDS consults with Status Cancelled. */
   function loadConsultsTab(gid){
-    return gvizJson(CFG.FILE_CONSULT, "gid="+gid, "select * limit 1").then(function(j){
-      var L={}, isDate=false;
+    return withPlan("cs|"+CFG.FILE_CONSULT+"|"+gid, function(){ return gvizJson(CFG.FILE_CONSULT, "gid="+gid, "select * limit 1"); }, function(j){
+      var L={isDate:false}, lab={};
       j.table.cols.forEach(function(c,i){ var l=(c.label||"").trim().toLowerCase(), x=colLetter(i);
-        if(l==="date"){ L.d=x; isDate=/^date/.test(c.type||""); } else if(l==="consult_type") L.t=x; else if(l==="status") L.s=x; else if(l==="total_consult") L.n=x; });
+        if(l==="date"){ L.d=x; L.isDate=/^date/.test(c.type||""); lab.d=c.label; } else if(l==="consult_type"){ L.t=x; lab.t=c.label; } else if(l==="status"){ L.s=x; lab.s=c.label; } else if(l==="total_consult") L.n=x; });
       if(!L.d||!L.t||!L.s||!L.n) throw new Error("Extract 1 columns not found");
+      L.lab=[lab.d, lab.t, lab.s]; return L;
+    }, function(L, cached){
       var floor="2026-07-01";
       return gvizJson(CFG.FILE_CONSULT, "gid="+gid,
-        "select "+L.d+","+L.t+","+L.s+",sum("+L.n+") where "+L.d+" >= "+(isDate?"date '"+floor+"'":"'"+floor+"'")+" group by "+L.d+","+L.t+","+L.s);
+        "select "+L.d+","+L.t+","+L.s+",sum("+L.n+") where "+L.d+" >= "+(L.isDate?"date '"+floor+"'":"'"+floor+"'")+" group by "+L.d+","+L.t+","+L.s).then(function(j){
+        if(cached && !sameLabels((j.table.cols||[]).map(function(c){ return c.label; }), L.lab)) throw mismatch();
+        return j; });
     }).then(function(j){
       var MAP={"PDS":"PDS","PDS Mounjaro":"PDS- Mounjaro","Non Pharma":"Non Pharma","GLP":"WLP - Non Pharma"};
       var out=[], rawList=[];
@@ -316,8 +355,13 @@
      The main audit workbook (PDS / Non Pharma tabs) can take minutes to answer, so load(onFast) calls onFast(data)
      as soon as every other sheet is in (data.auditPending = audit types still loading), then resolves with the
      full data. A type whose sheet failed is listed in data.auditFailed. */
+  /* the last full result is kept in this browser (IndexedDB) so a repeat visit draws in well under a second;
+     the live read carries on behind it and replaces it as soon as it is in */
+  var SNAP_KEY="cc_snap_v1";
   function load(onFast){
-    var status={};
+    var status={}, liveShown=false;
+    if(onFast) arcIdb().then(function(db){ return new Promise(function(res){ try{ var q=db.transaction("kv").objectStore("kv").get(SNAP_KEY); q.onsuccess=function(){ res(q.result); }; q.onerror=function(){ res(null); }; }catch(e){ res(null); } }); })
+      .then(function(v){ if(!v || !v.d || liveShown || (Date.now()-v.t)>14*86400000) return; var d=v.d; d.savedAt=new Date(v.t); d.partial=true; d.auditPending=[]; try{ onFast(d); }catch(e){ if(window.console) console.error(e); } }).catch(function(){});
     function guard(name, p, fallback){ return p.then(function(v){ if(!status[name]) status[name]="ok"; return v; }).catch(function(e){ status[name]="error: "+(e&&e.message||e); return fallback; }); }
     var isSlow=function(s){ return s.file===CFG.FILE_AUDIT; };
     var liveRes=AUDIT_SOURCES.map(function(){ return undefined; }), arcRes=ARCHIVE_SOURCES.map(function(){ return undefined; });
@@ -332,7 +376,7 @@
       guard("Consults (Extract 1)", loadConsults(), [])
     ]);
     var fastLive=Promise.all(liveP.filter(function(p,i){ return !isSlow(AUDIT_SOURCES[i]); })), fastArc=arcRun(fastIdx);
-    var slowArc=fastArc.then(function(){ return arcRun(slowIdx); });
+    var slowArc=arcRun(slowIdx);
     var slowLive=Promise.all(liveP.filter(function(p,i){ return isSlow(AUDIT_SOURCES[i]); }));
     function build(r, final){
       var st={}; Object.keys(status).forEach(function(k){ st[k]=status[k]; });
@@ -369,12 +413,15 @@
     return Promise.all([other, fastLive, fastArc]).then(function(res){
       var r=res[0], slowDone=false; Promise.all([slowLive, slowArc]).then(function(){ slowDone=true; });
       return Promise.resolve().then(function(){
-        if(onFast && !slowDone){ try{ onFast(build(r, false)); }catch(e){ if(window.console) console.error(e); } }
+        if(onFast && !slowDone){ liveShown=true; try{ onFast(build(r, false)); }catch(e){ if(window.console) console.error(e); } }
         return Promise.all([slowLive, slowArc]);
-      }).then(function(){ return build(r, true); });
+      }).then(function(){ liveShown=true; var d=build(r, true);
+        if(!d.auditFailed.length) arcIdb().then(function(db){ try{ db.transaction("kv","readwrite").objectStore("kv").put({t:Date.now(), d:d}, SNAP_KEY); }catch(e){} }).catch(function(){});
+        return d; });
     });
   }
 
+  function dumpPlans(){ return planAll(); }
   function localTodayIso(){ var d=new Date(); return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate()); }
   function quickRanges(D){
     var thr=D.through, first=CFG.FIRST_MONTH+"-01", out=[]; if(!thr) return out;
@@ -567,6 +614,6 @@
     return out;
   }
 
-  root.CC = { CFG:CFG, BUS:BUS, HIGH:HIGH, HIGH_LABELS:HIGH_LABELS, PROJECTS:PROJECTS, BU_AUDITS:BU_AUDITS, load:load, periods:periods, quickRanges:quickRanges, previousOf:previousOf, getCompare:getCompare, setCompare:setCompare, compareOptions:compareOptions, ticketEndFor:ticketEndFor, compute:compute, weeks:weeks, rag:rag,
+  root.CC = { dumpPlans:dumpPlans, CFG:CFG, BUS:BUS, HIGH:HIGH, HIGH_LABELS:HIGH_LABELS, PROJECTS:PROJECTS, BU_AUDITS:BU_AUDITS, load:load, periods:periods, quickRanges:quickRanges, previousOf:previousOf, getCompare:getCompare, setCompare:setCompare, compareOptions:compareOptions, ticketEndFor:ticketEndFor, compute:compute, weeks:weeks, rag:rag,
     util:{ dateLabel:dateLabel, shortDate:shortDate, monthLabel:monthLabel, addDaysIso:addDaysIso, parseAnyDate:parseAnyDate } };
 })(typeof window!=="undefined" ? window : globalThis);
