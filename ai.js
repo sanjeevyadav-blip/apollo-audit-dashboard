@@ -193,8 +193,11 @@
     /* insights */
     h+=insights(S, OS, done, ps, T);
 
+    /* 02 weekly view */
+    h+=weekly(dFrom, dTo, T);
+
     /* 02 matrix + answers */
-    h+='<div class="section-label"><span class="n">02</span>AI answer vs final answer &middot; where the AI and the auditor disagree</div>';
+    h+='<div class="section-label"><span class="n">03</span>AI answer vs final answer &middot; where the AI and the auditor disagree</div>';
     h+='<div class="ai-row2"><div class="panel"><h2>Answer matrix</h2><p class="desc">Rows = what the AI said, columns = the final (human) answer. Green = AI right; red = a failure the AI missed; amber = AI said FAIL but the human did not (false alarm); grey = NA mix-ups.</p>'+matrix(S)+'</div>';
     h+='<div class="panel"><h2>How the AI leans</h2><p class="desc">Share of answers marked PASS / FAIL / NA by the AI and by the auditor. If the AI marks PASS far more often than the auditor, it is too lenient and misses failures.</p>';
     ["PASS","FAIL","NA"].forEach(function(v){ var a=S.cm[v].PASS+S.cm[v].FAIL+S.cm[v].NA, f=S.cm.PASS[v]+S.cm.FAIL[v]+S.cm.NA[v];
@@ -204,7 +207,7 @@
     /* 03 by parameter + category */
     var byP=groupBy(ps, function(p){ return p.code; }), prow=byP.keys.map(function(k){ var x=stats(byP.m[k]); return {name:nice(k), code:k, cat:catNice(byP.m[k][0].cat), n:x.n, agree:x.agreePct, finFail:x.finFail, caught:x.caught, catchP:x.catchPct, missed:x.missed, fa:x.fa, na:x.na, aiFailP:pc(x.aiFail,x.n), finFailP:pc(x.finFail,x.n)}; });
     var byC=groupBy(ps, function(p){ return p.cat; });
-    h+='<div class="section-label"><span class="n">03</span>Where the AI fails &middot; accuracy by checklist parameter &amp; category</div>';
+    h+='<div class="section-label"><span class="n">04</span>Where the AI fails &middot; accuracy by checklist parameter &amp; category</div>';
     h+='<div class="ai-row2" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)"><div class="panel"><h2>By category</h2><p class="desc">Clinical checks vs operational checks.</p>'+
       byC.keys.map(function(k){ var x=stats(byC.m[k]); return '<div style="margin-bottom:12px"><div class="st-ct" style="font-weight:700;font-size:13px">'+esc(catNice(k))+' <span class="muted" style="font-weight:400;font-size:11.5px">'+fi(x.n)+' answers</span></div>'+
         hbar("Matched human","",x.agreePct,100,C_AI,pf(x.agreePct))+hbar("Failures caught",fi(x.caught)+' of '+fi(x.finFail),x.catchPct,100,C_OK,pf(x.catchPct))+hbar("Missed failures",fi(x.missed)+' answers',x.missPct,100,C_BAD,pf(x.missPct))+hbar("False alarms",fi(x.fa)+' answers',x.faPct,100,C_HU,pf(x.faPct))+'</div>'; }).join("")+
@@ -224,7 +227,7 @@
       return {d:d, lbl:dl(d), orders:os.length, n:x.n, agree:x.agreePct, catchP:x.catchPct, missP:x.missPct, full:y.fullPct, aiS:y.aiScore, fiS:y.finScore, med:median(mins)}; });
     var sr1=[{name:"AI matched human %",color:C_AI,vals:dRows.map(function(r){ return r.agree; })},{name:"Failures caught %",color:C_OK,vals:dRows.map(function(r){ return r.catchP; })},{name:"Consults fully right %",color:C_HU,vals:dRows.map(function(r){ return r.full; })}];
     var sr2=[{name:"AI score",color:C_AI,vals:dRows.map(function(r){ return r.aiS; })},{name:"Final (human) score",color:C_HU,vals:dRows.map(function(r){ return r.fiS; })}];
-    h+='<div class="section-label"><span class="n">04</span>Day by day &middot; by '+(F.basis==="b"?"consult (batch) date":"validated date")+' &middot; is the AI getting better?</div>';
+    h+='<div class="section-label"><span class="n">05</span>Day by day &middot; by '+(F.basis==="b"?"consult (batch) date":"validated date")+' &middot; is the AI getting better?</div>';
     h+='<div class="ai-row2"><div class="panel ai-chart"><h2>Accuracy trend</h2>'+legend(sr1)+lineChart(dRows.map(function(r){ return r.lbl; }), sr1, {zero:1, max:100, fmt:function(v){ return f1(v,0)+"%"; }, label:"accuracy by day"})+'</div>'+
       '<div class="panel ai-chart"><h2>Consult score: AI vs final</h2><p class="desc" style="margin:0">The gap is how much the AI over-scores consults before the auditor corrects it.</p>'+legend(sr2)+lineChart(dRows.map(function(r){ return r.lbl; }), sr2, {fmt:function(v){ return f1(v,0); }, label:"score by day"})+'</div></div>';
     h+='<div class="panel" style="margin-top:16px">'+table("day",[{k:"d",h:"Date",f:function(r){ return esc(dlY(r.d)); }},{k:"orders",h:"Consults",num:1,f:function(r){ return fi(r.orders); }},{k:"n",h:"Answers",num:1,f:function(r){ return fi(r.n); }},
@@ -235,7 +238,7 @@
     var byDoc=groupBy(done, function(o){ return o.doc; });
     var docRows=byDoc.keys.map(function(k){ var os=byDoc.m[k], pp=[]; os.forEach(function(o){ o.params.forEach(function(p){ if(pOk(p)) pp.push(p); }); }); var x=stats(pp), y=orderStats(os);
       return {name:k, orders:os.length, n:x.n, agree:x.agreePct, full:y.fullPct, finFail:x.finFail, missed:x.missed, fa:x.fa, catchP:x.catchPct, aiS:y.aiScore, fiS:y.finScore, gap:y.gap}; });
-    h+='<div class="section-label"><span class="n">05</span>By doctor &middot; where the AI&rsquo;s view of a doctor differs most from the auditor&rsquo;s</div>';
+    h+='<div class="section-label"><span class="n">06</span>By doctor &middot; where the AI&rsquo;s view of a doctor differs most from the auditor&rsquo;s</div>';
     h+='<div class="panel"><div class="tbar"><input type="search" id="docQ" placeholder="Search doctor…" value="'+esc(DOCQ)+'"><span class="desc" style="margin:0">'+fi(docRows.length)+' doctors &middot; sorted by missed failures; click a column to sort. Score gap = AI score &minus; final score (positive = AI too generous).</span></div>'+
       table("doc",[{k:"name",h:"Doctor",cls:"nm"},{k:"orders",h:"Consults",num:1,f:function(r){ return fi(r.orders); }},{k:"agree",h:"AI matched human",num:1,f:function(r){ return pill(r.agree,90,75); }},{k:"full",h:"Consults fully right",num:1,f:function(r){ return pf(r.full,0); }},
         {k:"finFail",h:"Human FAILs",num:1,f:function(r){ return fi(r.finFail); }},{k:"missed",h:"Missed by AI",num:1,f:function(r){ return fi(r.missed); }},{k:"fa",h:"False alarms",num:1,f:function(r){ return fi(r.fa); }},
@@ -248,7 +251,7 @@
       var mins=os.map(function(o){ return o.min; }).filter(okMin); var nm=valName(k), bm=T.baseBy[nm];
       var med=median(mins), bmed=bm?median(bm):null;
       return {name:nm, orders:os.length, agree:x.agreePct, chg:os.length?(x.n-x.agree)/os.length:null, full:y.fullPct, missed:x.missed, fa:x.fa, med:med, mean:mean(mins), bmed:bmed, bn:bm?bm.length:0, saved:(med!=null&&bmed!=null)?bmed-med:null, savedP:(med!=null&&bmed)?(bmed-med)/bmed*100:null}; });
-    h+='<div class="section-label"><span class="n">06</span>By validating auditor &middot; how much each auditor changes, and how fast they validate</div>';
+    h+='<div class="section-label"><span class="n">07</span>By validating auditor &middot; how much each auditor changes, and how fast they validate</div>';
     h+='<div class="panel"><p class="desc">An auditor who changes far more (or fewer) answers than the others may be applying the checklist differently &mdash; worth a calibration. Manual time = the same person&rsquo;s full manual PDS audits in the baseline window chosen in section 07.</p>'+
       table("val",[{k:"name",h:"Auditor",cls:"nm"},{k:"orders",h:"Consults validated",num:1,f:function(r){ return fi(r.orders); }},{k:"agree",h:"AI matched",num:1,f:function(r){ return pill(r.agree,90,75); }},{k:"chg",h:"Answers changed per consult",num:1,f:function(r){ return f1(r.chg); }},
         {k:"full",h:"Accepted AI as-is",num:1,f:function(r){ return pf(r.full,0); }},{k:"missed",h:"FAILs added",num:1,f:function(r){ return fi(r.missed); }},{k:"fa",h:"AI FAILs overturned",num:1,f:function(r){ return fi(r.fa); }},
@@ -259,7 +262,7 @@
     h+=T.html;
 
     /* 08 downloads */
-    h+='<div class="section-label"><span class="n">08</span>Download</div><div class="panel"><p class="desc">Excel with every AI-vs-auditor disagreement in the current filters (no patient names), plus the parameter, doctor, auditor, day and audit-time tables.</p><button class="btn" type="button" id="dlX">Download Excel</button> <span class="desc" id="dlMsg"></span></div>';
+    h+='<div class="section-label"><span class="n">09</span>Download</div><div class="panel"><p class="desc">Excel with every AI-vs-auditor disagreement in the current filters (no patient names), plus the parameter, doctor, auditor, day and audit-time tables.</p><button class="btn" type="button" id="dlX">Download Excel</button> <span class="desc" id="dlMsg"></span></div>';
 
     document.getElementById("content").innerHTML=h;
     var q=document.getElementById("docQ"); if(q) q.addEventListener("input", function(){ DOCQ=q.value; redrawTable("doc"); });
@@ -276,6 +279,57 @@
   }
 
   /* ---------- 07: audit time vs manual ---------- */
+  /* ---------- 02: week by week (Monday-Sunday). Shows every week, not only the From/To range; the other filters apply. ---------- */
+  function monday(iso){ var d=new Date(iso+"T00:00:00Z").getUTCDay(); return addD(iso, -((d+6)%7)); }
+  function isPds(o){ return /^PDS/i.test(o.type) && !/MOUNJARO|CANCEL/i.test(o.type); }
+  function weekly(selFrom, selTo, T){
+    var all=AI.orders.filter(function(o){ if(!o.done) return false; if(F.val && o.by!==F.val) return false; if(F.type && o.type!==F.type) return false; return !!oDate(o); });
+    if(!all.length) return '';
+    var lastDay=all.map(oDate).sort().pop();
+    var g=groupBy(all, function(o){ return monday(oDate(o)); }), wks=g.keys.sort();
+    var W=wks.map(function(w){ var os=g.m[w], pp=[]; os.forEach(function(o){ o.params.forEach(function(p){ if(pOk(p)) pp.push(p); }); });
+      var x=stats(pp), y=orderStats(os), mins=os.filter(isPds).map(function(o){ return o.min; }).filter(okMin), med=median(mins), end=addD(w,6);
+      var pend=AI.orders.filter(function(o){ if(o.done) return false; var d=oDate(o); return d && d>=w && d<=end && (!F.val||o.by===F.val) && (!F.type||o.type===F.type); }).length;
+      return {w:w, end:end, part:end>lastDay, lbl:dl(w)+" – "+dl(end>lastDay?lastDay:end), short:dl(w), orders:os.length, pend:pend, n:x.n,
+        agree:x.agreePct, full:y.fullPct, catchP:x.catchPct, missP:x.missPct, prec:x.precPct, fa:x.fa, aiS:y.aiScore, fiS:y.finScore, gap:y.gap,
+        med:med, timed:mins.length, saved:(med!=null&&T.baseMed!=null)?T.baseMed-med:null, savedP:(med!=null&&T.baseMed)?(T.baseMed-med)/T.baseMed*100:null,
+        inSel:(!selFrom||end>=selFrom)&&(!selTo||w<=selTo)}; });
+    var cur=W[W.length-1], prev=W.length>1?W[W.length-2]:null;
+    function delta(k, good, unit, d){ if(!prev||cur[k]==null||prev[k]==null) return '<span class="muted">no week before</span>';
+      var v=cur[k]-prev[k], better=good>0?v>0:v<0, col=Math.abs(v)<0.05?'var(--ink-soft)':(better?'var(--good)':'var(--crit)');
+      return '<b style="color:'+col+'">'+(v>0?'&#9650; +':(v<0?'&#9660; &minus;':''))+f1(Math.abs(v),d==null?1:d)+(unit||'')+'</b> vs '+esc(prev.short)+' week ('+f1(prev[k],d==null?1:d)+(unit===' pts'?'':(unit||''))+')'; }
+    var h='<div class="section-label"><span class="n">02</span>Week by week &middot; Monday&ndash;Sunday weeks &middot; latest week vs the week before</div>';
+    h+='<div class="ai-tiles">'+
+      tile("acc","Consults validated · week of "+esc(cur.short), fi(cur.orders), (cur.part?'week still running &middot; ':'')+delta("orders",1,"",0)+(cur.pend?' &middot; '+fi(cur.pend)+' waiting':''))+
+      tile(cur.agree>=90?"good":(cur.agree>=80?"mid":"bad"),"AI matched the human", pf(cur.agree), delta("agree",1," pts"))+
+      tile(cur.full>=50?"good":(cur.full>=25?"mid":"bad"),"Consults AI got fully right", pf(cur.full), delta("full",1," pts"))+
+      tile(cur.catchP>=80?"good":(cur.catchP>=50?"mid":"bad"),"Failures the AI caught", pf(cur.catchP), delta("catchP",1," pts"))+
+      tile(cur.missP<=5?"good":(cur.missP<=10?"mid":"bad"),"Missed failures", pf(cur.missP), delta("missP",-1," pts"))+
+      tile(cur.prec>=80?"good":(cur.prec>=60?"mid":"bad"),"AI FAIL was right", pf(cur.prec), delta("prec",1," pts"))+
+      tile("acc","Score: AI vs final", f1(cur.aiS)+' / '+f1(cur.fiS), 'gap '+f1(cur.gap)+' pts &middot; '+delta("gap",-1," pts"))+
+      tile(cur.saved!=null&&cur.saved>0?"good":"acc","PDS audit time per consult", cur.med!=null?f1(cur.med)+' min':'—', (T.baseMed!=null&&cur.savedP!=null?'saves <b>'+f1(cur.savedP,0)+'%</b> vs manual '+f1(T.baseMed)+' min &middot; ':'')+delta("med",-1," min",2))+
+      '</div>';
+    var L=W.map(function(r){ return r.short+(r.part?"*":""); });
+    var c1=[{name:"AI matched human %",color:C_AI,vals:W.map(function(r){ return r.agree; })},{name:"Consults fully right %",color:C_HU,vals:W.map(function(r){ return r.full; })}];
+    var c2=[{name:"Failures caught %",color:C_OK,vals:W.map(function(r){ return r.catchP; })},{name:"Missed failures %",color:C_BAD,vals:W.map(function(r){ return r.missP; })},{name:"AI FAIL was right %",color:"#6FA8DC",vals:W.map(function(r){ return r.prec; })}];
+    var c3=[{name:"AI score",color:C_AI,vals:W.map(function(r){ return r.aiS; })},{name:"Final (human) score",color:C_HU,vals:W.map(function(r){ return r.fiS; })}];
+    var c4=[{name:"AI PDS audit + validation (median min)",color:C_AI,vals:W.map(function(r){ return r.med; }),tip:function(i){ return " · "+W[i].timed+" consults"; }}].concat(T.baseMed!=null?[{name:"Full manual PDS median",color:C_HU,flat:T.baseMed}]:[]);
+    var pctF=function(v){ return f1(v,0)+"%"; };
+    h+='<div class="ai-row2" style="margin-top:16px"><div class="panel ai-chart"><h2>Accuracy</h2>'+legend(c1)+lineChart(L,c1,{zero:1,max:100,fmt:pctF,label:"weekly accuracy",w:560,h:200})+'</div>'+
+       '<div class="panel ai-chart"><h2>Failures: caught, missed, AI FAIL right</h2>'+legend(c2)+lineChart(L,c2,{zero:1,max:100,fmt:pctF,label:"weekly failures",w:560,h:200})+'</div></div>';
+    h+='<div class="ai-row2" style="margin-top:16px"><div class="panel ai-chart"><h2>Consult score: AI vs final</h2>'+legend(c3)+lineChart(L,c3,{fmt:function(v){ return f1(v,0); },label:"weekly score",w:560,h:200})+'</div>'+
+       '<div class="panel ai-chart"><h2>PDS audit time vs manual</h2>'+legend(c4)+lineChart(L,c4,{zero:1,fmt:function(v){ return f1(v,1); },label:"weekly audit time",w:560,h:200})+'</div></div>';
+    h+='<div class="panel" style="margin-top:16px"><p class="desc">Every week since AI audits started; the other filters (category, auditor, audit type) apply, the From/To dates do not. Weeks inside the selected dates are marked &#9679;. * = week still running. Weeks are by '+(F.basis==="b"?"consult (batch) date":"validated date")+'.</p>'+
+      table("wk",[{k:"w",h:"Week",f:function(r){ return (r.inSel?'<span style="color:var(--accent)">&#9679;</span> ':'')+esc(r.lbl)+(r.part?' *':''); }},{k:"orders",h:"Consults",num:1,f:function(r){ return fi(r.orders)+(r.pend?' <span class="muted">(+'+fi(r.pend)+' waiting)</span>':''); }},
+        {k:"agree",h:"AI matched human",num:1,f:function(r){ return pill(r.agree,90,75); }},{k:"full",h:"Consults fully right",num:1,f:function(r){ return pf(r.full); }},{k:"catchP",h:"Failures caught",num:1,f:function(r){ return pf(r.catchP); }},
+        {k:"missP",h:"Missed failures",num:1,f:function(r){ return pf(r.missP); }},{k:"prec",h:"AI FAIL right",num:1,f:function(r){ return pf(r.prec); }},{k:"fa",h:"False alarms",num:1,f:function(r){ return fi(r.fa); }},
+        {k:"aiS",h:"AI score",num:1,f:function(r){ return f1(r.aiS); }},{k:"fiS",h:"Final score",num:1,f:function(r){ return f1(r.fiS); }},{k:"gap",h:"Score gap",num:1,f:function(r){ return r.gap==null?"—":(r.gap>0?"+":"")+f1(r.gap); }},
+        {k:"med",h:"PDS audit time (median min)",num:1,f:function(r){ return f1(r.med); }},{k:"savedP",h:"Saved vs manual",num:1,f:function(r){ return r.saved==null?"—":'<b style="color:'+(r.saved>=0?'var(--good)':'var(--crit)')+'">'+(r.saved>=0?'':'&minus;')+f1(Math.abs(r.saved))+' min ('+f1(r.savedP,0)+'%)</b>'; }}],
+        W, {k:"w", d:-1})+'</div>';
+    WEEKS=W;
+    return h;
+  }
+  var WEEKS=[];
   function timeBlock(done){
     done=done.filter(function(o){ return /^PDS/i.test(o.type) && !/MOUNJARO|CANCEL/i.test(o.type); });   /* PDS consult audits only, compared with PDS Audit Sheet times */
     var mins=[], excl=0; done.forEach(function(o){ if(o.min==null) return; if(okMin(o.min)) mins.push(o.min); else excl++; });
@@ -294,7 +348,7 @@
     }
     var bm=base.map(function(a){ return a.min; }), baseMed=median(bm), baseMean=mean(bm);
     out.baseMed=baseMed; if(baseMed!=null && aiMed!=null){ out.saved=baseMed-aiMed; out.savedP=out.saved/baseMed*100; }
-    var h='<div class="section-label"><span class="n">07</span>Audit time &middot; AI audit + human validation vs full manual audit</div>';
+    var h='<div class="section-label"><span class="n">08</span>Audit time &middot; AI audit + human validation vs full manual audit</div>';
     h+='<div class="panel"><div class="tbar"><div class="fsel"><span class="lbl">Compare with manual audits</span><select id="fBase">'+
       [["nov","November 2026 (1–30 Nov)"],["pre","Before AI started (Aug onward)"],["last30","30 days before AI started"],["same","Manual audits on the same days"]].map(function(o){ return '<option value="'+o[0]+'"'+(BASEWIN===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join("")+'</select></div>'+
       '<span class="desc" style="margin:0">AI audit time = <b>Audited at &minus; Assigned at</b>. Manual time = Audit start &rarr; end time in the <b>PDS Audit Sheet only</b> (not Mounjaro, Non Pharma, WLP or Cancellation).</span></div>';
@@ -362,6 +416,7 @@
     add("By doctor", [["Doctor","Consults","AI matched %","Consults fully right %","Human FAILs","Missed by AI","False alarms","AI score","Final score","Score gap"]].concat(docRows.map(function(r){ return [r.name,r.orders,r1(r.agree),r1(r.full),r.finFail,r.missed,r.fa,r1(r.aiS),r1(r.fiS),r1(r.gap)]; })));
     add("By auditor", [["Auditor","Consults validated","AI matched %","Answers changed per consult","Accepted as-is %","FAILs added","AI FAILs overturned","AI audit median min","Manual audit median min","Saved min"]].concat(vRows.map(function(r){ return [r.name,r.orders,r1(r.agree),r1(r.chg),r1(r.full),r.missed,r.fa,r1(r.med),r1(r.bmed),r1(r.saved)]; })));
     add("By day", [["Date","Consults","Answers","AI matched %","Consults fully right %","Failures caught %","Missed failures %","AI score","Final score","Median audit min"]].concat(dRows.map(function(r){ return [r.d,r.orders,r.n,r1(r.agree),r1(r.full),r1(r.catchP),r1(r.missP),r1(r.aiS),r1(r.fiS),r1(r.med)]; })));
+    add("By week", [["Week start","Week end","Consults","Answers","AI matched %","Consults fully right %","Failures caught %","Missed failures %","AI FAIL right %","False alarms","AI score","Final score","Score gap","PDS audit median min","Saved vs manual min","Saved %"]].concat(WEEKS.map(function(r){ return [r.w,r.end,r.orders,r.n,r1(r.agree),r1(r.full),r1(r.catchP),r1(r.missP),r1(r.prec),r.fa,r1(r.aiS),r1(r.fiS),r1(r.gap),r1(r.med),r1(r.saved),r1(r.savedP)]; })));
     add("Audit times", times);
     XLSX.writeFile(wb, "AI audit check "+(F.from||"")+(F.to?" to "+F.to:"")+".xlsx"); msg.textContent="";
   }
