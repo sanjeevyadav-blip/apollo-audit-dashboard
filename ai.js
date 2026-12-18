@@ -18,6 +18,11 @@
   function dl(iso){ return iso ? (+iso.slice(8,10))+" "+MON[+iso.slice(5,7)-1] : "—"; }
   function dlY(iso){ return iso ? dl(iso)+" "+iso.slice(0,4) : "—"; }
   function median(a){ if(!a.length) return null; var s=a.slice().sort(function(x,y){ return x-y; }), m=s.length>>1; return s.length%2 ? s[m] : (s[m-1]+s[m])/2; }
+  /* outlier cut-off (Tukey): anything above Q3 + 1.5 x IQR is left out of time figures */
+  function q(a,p){ var s=a.slice().sort(function(x,y){ return x-y; }); if(!s.length) return null; var i=(s.length-1)*p, lo=Math.floor(i), hi=Math.ceil(i); return s[lo]+(s[hi]-s[lo])*(i-lo); }
+  function fenceOf(a){ if(a.length<8) return MAX_MIN; var q1=q(a,.25), q3=q(a,.75); return Math.min(MAX_MIN, q3+1.5*(q3-q1)); }
+  var AIFENCE=MAX_MIN;
+  function okMin(m){ return m!=null && m>0 && m<=AIFENCE; }
   function mean(a){ return a.length ? a.reduce(function(s,x){ return s+x; },0)/a.length : null; }
   function pill(v, g, a){ if(v==null) return '<span class="muted">—</span>'; var c=v>=g?"g":(v>=a?"a":"r"); return '<span class="pill '+c+'">'+f1(v)+'%</span>'; }
   function pad2(n){ n=+n; return (n<10?"0":"")+n; }
@@ -215,7 +220,7 @@
     /* 04 trend by date */
     var byD=groupBy(done, function(o){ return oDate(o); }), days=byD.keys.sort();
     var dRows=days.map(function(d){ var os=byD.m[d], pp=[]; os.forEach(function(o){ o.params.forEach(function(p){ if(pOk(p)) pp.push(p); }); }); var x=stats(pp), y=orderStats(os);
-      var mins=os.map(function(o){ return o.min; }).filter(function(m){ return m!=null && m>0 && m<=MAX_MIN; });
+      var mins=os.map(function(o){ return o.min; }).filter(okMin);
       return {d:d, lbl:dl(d), orders:os.length, n:x.n, agree:x.agreePct, catchP:x.catchPct, missP:x.missPct, full:y.fullPct, aiS:y.aiScore, fiS:y.finScore, med:median(mins)}; });
     var sr1=[{name:"AI matched human %",color:C_AI,vals:dRows.map(function(r){ return r.agree; })},{name:"Failures caught %",color:C_OK,vals:dRows.map(function(r){ return r.catchP; })},{name:"Consults fully right %",color:C_HU,vals:dRows.map(function(r){ return r.full; })}];
     var sr2=[{name:"AI score",color:C_AI,vals:dRows.map(function(r){ return r.aiS; })},{name:"Final (human) score",color:C_HU,vals:dRows.map(function(r){ return r.fiS; })}];
@@ -240,7 +245,7 @@
     /* 06 by validator */
     var byV=groupBy(done, function(o){ return o.by||"—"; });
     var vRows=byV.keys.map(function(k){ var os=byV.m[k], pp=[]; os.forEach(function(o){ o.params.forEach(function(p){ if(pOk(p)) pp.push(p); }); }); var x=stats(pp), y=orderStats(os);
-      var mins=os.map(function(o){ return o.min; }).filter(function(m){ return m!=null && m>0 && m<=MAX_MIN; }); var nm=valName(k), bm=T.baseBy[nm];
+      var mins=os.map(function(o){ return o.min; }).filter(okMin); var nm=valName(k), bm=T.baseBy[nm];
       var med=median(mins), bmed=bm?median(bm):null;
       return {name:nm, orders:os.length, agree:x.agreePct, chg:os.length?(x.n-x.agree)/os.length:null, full:y.fullPct, missed:x.missed, fa:x.fa, med:med, mean:mean(mins), bmed:bmed, bn:bm?bm.length:0, saved:(med!=null&&bmed!=null)?bmed-med:null, savedP:(med!=null&&bmed)?(bmed-med)/bmed*100:null}; });
     h+='<div class="section-label"><span class="n">06</span>By validating auditor &middot; how much each auditor changes, and how fast they validate</div>';
@@ -272,7 +277,7 @@
 
   /* ---------- 07: audit time vs manual ---------- */
   function timeBlock(done){
-    var mins=[], excl=0; done.forEach(function(o){ if(o.min==null) return; if(o.min>0 && o.min<=MAX_MIN) mins.push(o.min); else excl++; });
+    var mins=[], excl=0; done.forEach(function(o){ if(o.min==null) return; if(okMin(o.min)) mins.push(o.min); else excl++; });
     var aiMed=median(mins), aiMean=mean(mins), out={aiMed:aiMed, aiMean:aiMean, baseBy:{}, baseMed:null, saved:null, savedP:null};
     var start=AI.start, base=[], bLabel="";
     if(BASE){
@@ -282,6 +287,8 @@
       else if(BASEWIN==="pre"){ lo=CC.CFG.FIRST_MONTH+"-01"; hi=addD(start,-1); bLabel="before AI audits started ("+dlY(lo)+" – "+dlY(hi)+")"; }
       else { lo="2026-11-01"; hi="2026-11-30"; bLabel="November 2026 (1 – 30 Nov)"; }
       base=BASE.filter(function(a){ return a.date>=lo && a.date<=hi; });
+      var bf=fenceOf(base.map(function(a){ return a.min; })); out.baseAll=base.length; out.baseFence=bf;
+      base=base.filter(function(a){ return a.min<=bf; }); out.baseExcl=out.baseAll-base.length;
       base.forEach(function(a){ (out.baseBy[a.au]||(out.baseBy[a.au]=[])).push(a.min); });
     }
     var bm=base.map(function(a){ return a.min; }), baseMed=median(bm), baseMean=mean(bm);
@@ -292,9 +299,9 @@
       '<span class="desc" style="margin:0">AI audit time = <b>Audited at &minus; Assigned at</b>. Manual time = Audit start &rarr; end time of full manual PDS audits.</span></div>';
     if(!BASE){ h+='<div class="loading">Reading the manual PDS audit times…</div></div>'; out.html=h; return out; }
     var savedTot=out.saved!=null ? out.saved*mins.length/60 : null;
-    h+='<div class="vs" style="margin:10px 0 18px"><div><div class="lab">Full manual audit</div><div class="big">'+f1(baseMed)+' <small style="font-size:14px">min</small></div><div class="muted" style="font-size:11.5px">median of '+fi(bm.length)+' audits &middot; average '+f1(baseMean)+' min<br>'+esc(bLabel)+'</div></div>'+
+    h+='<div class="vs" style="margin:10px 0 18px"><div><div class="lab">Full manual audit</div><div class="big">'+f1(baseMed)+' <small style="font-size:14px">min</small></div><div class="muted" style="font-size:11.5px">median of '+fi(bm.length)+' audits &middot; average '+f1(baseMean)+' min<br>'+esc(bLabel)+(out.baseExcl?'<br>'+fi(out.baseExcl)+' outliers left out (over '+f1(out.baseFence)+' min)':'')+'</div></div>'+
       '<div class="arrow" style="background:'+(out.saved>=0?'color-mix(in srgb,var(--good) 16%,var(--surface));color:var(--good)':'color-mix(in srgb,var(--crit) 14%,var(--surface));color:var(--crit)')+'">'+(out.saved==null?'—':(out.saved>=0?'&minus;':'+')+f1(Math.abs(out.saved))+' min<br>'+(out.saved>=0?'':'+')+f1(-out.savedP,0)+'%')+'</div>'+
-      '<div><div class="lab">AI audit + validation</div><div class="big">'+f1(aiMed)+' <small style="font-size:14px">min</small></div><div class="muted" style="font-size:11.5px">median of '+fi(mins.length)+' consults &middot; average '+f1(aiMean)+' min'+(excl?'<br>'+fi(excl)+' left out (over 3 h in the queue)':'')+'</div></div></div>';
+      '<div><div class="lab">AI audit + validation</div><div class="big">'+f1(aiMed)+' <small style="font-size:14px">min</small></div><div class="muted" style="font-size:11.5px">median of '+fi(mins.length)+' consults &middot; average '+f1(aiMean)+' min'+(excl?'<br>'+fi(excl)+' outliers left out (over '+f1(AIFENCE)+' min)':'')+'</div></div></div>';
     h+='<div class="ai-tiles" style="margin-bottom:16px">'+
       tile("acc","Time saved per consult", out.saved==null?"—":f1(out.saved)+' min', 'median manual &minus; median AI-assisted')+
       tile(out.savedP>=0?"good":"bad","Faster by", out.savedP==null?"—":f1(out.savedP,0)+'%', 'share of the manual audit time saved')+
@@ -306,7 +313,7 @@
     var dA=dist(mins), dB=dist(bm);
     h+='<div class="ai-row2"><div><h2 style="font-size:14px;margin:0 0 4px">How long audits take</h2><p class="desc">Share of audits in each time band.</p>'+legend([{name:"AI + validation",color:C_AI},{name:"Full manual",color:C_HU}])+
       BK.map(function(b,i){ return hbar(b[2],"",dA[i],100,C_AI,pf(dA[i],0))+hbar("","",dB[i],100,C_HU,pf(dB[i],0)); }).join("")+'</div>';
-    var byD=groupBy(done.filter(function(o){ return o.min!=null && o.min>0 && o.min<=MAX_MIN; }), function(o){ return o.ad; }), days=byD.keys.sort();
+    var byD=groupBy(done.filter(function(o){ return okMin(o.min); }), function(o){ return o.ad; }), days=byD.keys.sort();
     var sr=[{name:"AI + validation (median min)",color:C_AI,vals:days.map(function(d){ return median(byD.m[d].map(function(o){ return o.min; })); }),tip:function(i){ return " · "+byD.m[days[i]].length+" consults"; }},{name:"Full manual median",color:C_HU,flat:baseMed}];
     h+='<div class="ai-chart"><h2 style="font-size:14px;margin:0 0 4px">Daily median audit time</h2><p class="desc">By validated date. Dashed line = manual baseline.</p>'+legend(sr)+lineChart(days.map(dl), sr, {zero:1, fmt:function(v){ return f1(v,1); }, label:"audit time by day"})+'</div></div>';
     h+='</div>';
@@ -345,7 +352,7 @@
       var kind=p.fin==="FAIL"?"Missed failure":(p.ai==="FAIL"?"False alarm":"NA mix-up");
       dis.push([o.o,o.type,o.doc,o.bd||"",nice(p.code),catNice(p.cat),p.ai,p.fin,kind,valName(o.by),ts(o.asg),ts(o.aud),o.min==null?"":+o.min.toFixed(2)]); }); });
     var times=[["Order ID","Doctor","Validated by","Assigned at","Audited at","Audit minutes","Counted in time figures"]];
-    done.forEach(function(o){ times.push([o.o,o.doc,valName(o.by),ts(o.asg),ts(o.aud),o.min==null?"":+o.min.toFixed(2),(o.min!=null&&o.min>0&&o.min<=MAX_MIN)?"Yes":"No (over 3 h or missing)"]); });
+    done.forEach(function(o){ times.push([o.o,o.doc,valName(o.by),ts(o.asg),ts(o.aud),o.min==null?"":+o.min.toFixed(2),okMin(o.min)?"Yes":(o.min==null?"No (missing)":"No (outlier, over "+AIFENCE.toFixed(1)+" min)")]); });
     function r1(v){ return v==null||isNaN(v)?"":+v.toFixed(1); }
     var wb=XLSX.utils.book_new();
     function add(name, aoa){ var ws=XLSX.utils.aoa_to_sheet(aoa); ws["!cols"]=aoa[0].map(function(h){ return {wch:Math.max(12,String(h).length+2)}; }); XLSX.utils.book_append_sheet(wb, ws, name); }
@@ -388,7 +395,7 @@
   }
 
   loadAI().then(function(d){
-    AI=d; AI.start=AI.orders.map(function(o){ return o.asgIso; }).filter(Boolean).sort()[0]||"2026-12-01";
+    AI=d; AIFENCE=fenceOf(d.orders.filter(function(o){ return o.done && o.min!=null && o.min>0 && o.min<=MAX_MIN; }).map(function(o){ return o.min; })); AI.start=AI.orders.map(function(o){ return o.asgIso; }).filter(Boolean).sort()[0]||"2026-12-01";
     if(!AI.orders.length){ document.getElementById("content").innerHTML='<div class="panel empty">The AI audit tab has no rows yet.</div>'; return; }
     fillFilters(); wire(); setStatus(); render();
   }).catch(function(e){ document.getElementById("content").innerHTML='<div class="panel empty">Could not read the AI audit tab: '+esc(e&&e.message||e)+'</div>'; });

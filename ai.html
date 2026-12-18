@@ -96,11 +96,11 @@
 
   <div id="content"><div class="loading">Reading the AI audit tab…</div></div>
 
-  <footer style="margin-top:30px">Source: AI audit tab of the ticket workbook (one row per consult &times; checklist parameter). Patient names are never read by this page. HUMAN_VALUE / EFFECTIVE_VALUE is taken as the final answer. Audit times above 3 hours or not above zero are left out of time figures (the audit sat in the queue), the same rule the other pages use for manual audit times. Manual baseline: PDS audits from the PDS audit sheets and past-data sheets, timed by Audit start &rarr; Audit End Time.</footer>
+  <footer style="margin-top:30px">Source: AI audit tab of the ticket workbook (one row per consult &times; checklist parameter). Patient names are never read by this page. HUMAN_VALUE / EFFECTIVE_VALUE is taken as the final answer. Outliers are left out of time figures on both sides: any time above Q3 + 1.5 &times; IQR (the standard Tukey rule, worked out separately for AI audits and for the manual baseline), plus anything over 3 hours or not above zero. Manual baseline: PDS audits from the PDS audit sheets and past-data sheets, timed by Audit start &rarr; Audit End Time.</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script src="cc-core.js?v=20261213a"></script>
-<script src="ai.js?v=20261218b"></script>
+<script src="ai.js?v=20261218c"></script>
 </body>
 </html>
