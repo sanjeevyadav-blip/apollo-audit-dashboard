@@ -483,7 +483,7 @@
             <th class="num sortable" data-sort="auditPct">Audit %<span class="sort-arrow" data-arrow="auditPct"></span></th>
             <th class="num sortable" data-sort="critical" title="Audits that scored 0% (a critical error)">Critical Errors<span class="sort-arrow" data-arrow="critical"></span></th>
             <th class="num sortable" data-sort="avgScore">Avg Score<span class="sort-arrow" data-arrow="avgScore"></span></th>
-            <th class="num sortable" data-sort="loginHrs" title="Effective login hours (Mongodb sheet → effectiveLoginMinute, summed per doctor), same D-1 window as Orders. PDS and PDS- Mounjaro only. Login data is complete from 8 Nov 2026.">Login Hrs<span class="sort-arrow" data-arrow="loginHrs"></span></th>
+            <th class="num sortable" data-sort="loginHrs" title="Effective login hours (doctor login sheet → effectiveLoginMinute, summed per doctor), same D-1 window as Orders. PDS and PDS- Mounjaro only. Login data is complete from 8 Nov 2026.">Login Hrs<span class="sort-arrow" data-arrow="loginHrs"></span></th>
             <th class="num sortable" data-sort="cph" title="Orders (completed consults) ÷ Login Hrs. Shown when the doctor has at least 5 login hours in the range.">Consults / Hr<span class="sort-arrow" data-arrow="cph"></span></th>
             <th class="num sortable" data-sort="finalScore" title="Final score = Quality weight × Avg audit score + (1 − Quality weight) × Productivity score. Productivity score = Consults / Hr ÷ the top-quartile (75th percentile) Consults / Hr of the same doctor type × 100, capped at 100.">Final Score<span class="sort-arrow" data-arrow="finalScore"></span></th>
           </tr></thead>
@@ -3332,12 +3332,12 @@
   }
 
   /* ---------- Login hours ----------
-     Effective login minutes come from the "Mongodb" sheet (tab "data": EMAIL_ID | STARTED_Date | effectiveLoginMinute,
+     Effective login minutes come from the doctor login sheet 1ejdOFYS… (first tab: EMAIL_ID | STARTED_Date | effectiveLoginMinute,
      one row per login session), summed per doctor e-mail per day by a gviz group-by so only the totals travel.
      The doctor list (DoctorName | Doctorid | Mail Id | DoctorType, from pds_doctors) still comes from the small
      companion sheet's "Doctors" tab and links Dr ID / name to the login e-mail. */
   var FILE_LOGIN = "1vIZ-sIvDExXL8euub4Rh6opkHjqR5ANwuO5yeFFJzVo";       /* Doctors tab */
-  var FILE_LOGIN_DATA = "1ivTHTQCAhfpVXAmKINhWGdgLuREBsCEG8lD1YooRVLI";  /* Mongodb → data */
+  var FILE_LOGIN_DATA = "1ejdOFYSopSq4Bv61DPGOFwqj1CE8oYuKWCGp8MeA9Hc";  /* doctor login sheet (first tab), from 18 Dec 2026; was 1ivTHTQ… (Mongodb), which stopped at 9 Dec */
   state.loginRows = null; state.loginDoctors = null; state.loginFrom = null;
   function loadLoginLive(){
     function get(url){ return sheetFetch(url + "&_ts=" + Date.now(), {cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.text(); }).then(parseCSV); }
