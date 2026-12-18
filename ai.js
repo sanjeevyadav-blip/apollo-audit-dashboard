@@ -87,9 +87,9 @@
   function valName(email){ var t=tok(email); for(var i=0;i<MANUAL_NAMES.length;i++){ if(sameP(t, tok(MANUAL_NAMES[i]))) return MANUAL_NAMES[i]; } return emailName(email); }
 
   /* ---------- state ---------- */
-  var AI=null, BASE=null, BASE_SAVED=false, F={basis:"v", from:"", to:"", cat:"", val:"", type:""}, BASEWIN="pre", SORT={}, DOCQ="", DOCALL=false, TB={};
-  try{ var sv=JSON.parse(localStorage.getItem("ai_filters")||"null"); if(sv&&typeof sv==="object"){ ["basis","cat","val","type"].forEach(function(k){ if(sv[k]!=null) F[k]=sv[k]; }); } var bw=localStorage.getItem("ai_basewin"); if(bw) BASEWIN=bw; }catch(e){}
-  function saveF(){ try{ localStorage.setItem("ai_filters", JSON.stringify({basis:F.basis, cat:F.cat, val:F.val, type:F.type})); localStorage.setItem("ai_basewin", BASEWIN); }catch(e){} }
+  var AI=null, BASE=null, BASE_SAVED=false, F={basis:"v", from:"", to:"", cat:"", val:"", type:""}, BASEWIN="nov", SORT={}, DOCQ="", DOCALL=false, TB={};
+  try{ var sv=JSON.parse(localStorage.getItem("ai_filters")||"null"); if(sv&&typeof sv==="object"){ ["basis","cat","val","type"].forEach(function(k){ if(sv[k]!=null) F[k]=sv[k]; }); } var bw=localStorage.getItem("ai_basewin2"); if(bw) BASEWIN=bw; }catch(e){}
+  function saveF(){ try{ localStorage.setItem("ai_filters", JSON.stringify({basis:F.basis, cat:F.cat, val:F.val, type:F.type})); localStorage.setItem("ai_basewin2", BASEWIN); }catch(e){} }
 
   function oDate(o){ return F.basis==="b" ? o.bd : (o.ad||o.asgIso); }
   function inScope(o){ var d=oDate(o); if(F.from && (!d||d<F.from)) return false; if(F.to && (!d||d>F.to)) return false;
@@ -279,7 +279,8 @@
       var lo, hi;
       if(BASEWIN==="same"){ var ds=done.map(function(o){ return o.ad; }).filter(Boolean).sort(); lo=ds[0]; hi=ds[ds.length-1]; bLabel="manual PDS audits done on the same days ("+dl(lo)+" – "+dl(hi)+")"; }
       else if(BASEWIN==="last30"){ lo=addD(start,-30); hi=addD(start,-1); bLabel="the 30 days before AI audits started ("+dl(lo)+" – "+dl(hi)+")"; }
-      else { lo=CC.CFG.FIRST_MONTH+"-01"; hi=addD(start,-1); bLabel="before AI audits started ("+dlY(lo)+" – "+dlY(hi)+")"; }
+      else if(BASEWIN==="pre"){ lo=CC.CFG.FIRST_MONTH+"-01"; hi=addD(start,-1); bLabel="before AI audits started ("+dlY(lo)+" – "+dlY(hi)+")"; }
+      else { lo="2026-11-01"; hi="2026-11-30"; bLabel="November 2026 (1 – 30 Nov)"; }
       base=BASE.filter(function(a){ return a.date>=lo && a.date<=hi; });
       base.forEach(function(a){ (out.baseBy[a.au]||(out.baseBy[a.au]=[])).push(a.min); });
     }
@@ -287,7 +288,7 @@
     out.baseMed=baseMed; if(baseMed!=null && aiMed!=null){ out.saved=baseMed-aiMed; out.savedP=out.saved/baseMed*100; }
     var h='<div class="section-label"><span class="n">07</span>Audit time &middot; AI audit + human validation vs full manual audit</div>';
     h+='<div class="panel"><div class="tbar"><div class="fsel"><span class="lbl">Compare with manual audits</span><select id="fBase">'+
-      [["pre","Before AI started (Aug onward)"],["last30","30 days before AI started"],["same","Manual audits on the same days"]].map(function(o){ return '<option value="'+o[0]+'"'+(BASEWIN===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join("")+'</select></div>'+
+      [["nov","November 2026 (1–30 Nov)"],["pre","Before AI started (Aug onward)"],["last30","30 days before AI started"],["same","Manual audits on the same days"]].map(function(o){ return '<option value="'+o[0]+'"'+(BASEWIN===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join("")+'</select></div>'+
       '<span class="desc" style="margin:0">AI audit time = <b>Audited at &minus; Assigned at</b>. Manual time = Audit start &rarr; end time of full manual PDS audits.</span></div>';
     if(!BASE){ h+='<div class="loading">Reading the manual PDS audit times…</div></div>'; out.html=h; return out; }
     var savedTot=out.saved!=null ? out.saved*mins.length/60 : null;
