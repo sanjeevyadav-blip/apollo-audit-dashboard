@@ -277,6 +277,7 @@
 
   /* ---------- 07: audit time vs manual ---------- */
   function timeBlock(done){
+    done=done.filter(function(o){ return /^PDS/i.test(o.type) && !/MOUNJARO|CANCEL/i.test(o.type); });   /* PDS consult audits only, compared with PDS Audit Sheet times */
     var mins=[], excl=0; done.forEach(function(o){ if(o.min==null) return; if(okMin(o.min)) mins.push(o.min); else excl++; });
     var aiMed=median(mins), aiMean=mean(mins), out={aiMed:aiMed, aiMean:aiMean, baseBy:{}, baseMed:null, saved:null, savedP:null};
     var start=AI.start, base=[], bLabel="";
@@ -296,12 +297,12 @@
     var h='<div class="section-label"><span class="n">07</span>Audit time &middot; AI audit + human validation vs full manual audit</div>';
     h+='<div class="panel"><div class="tbar"><div class="fsel"><span class="lbl">Compare with manual audits</span><select id="fBase">'+
       [["nov","November 2026 (1–30 Nov)"],["pre","Before AI started (Aug onward)"],["last30","30 days before AI started"],["same","Manual audits on the same days"]].map(function(o){ return '<option value="'+o[0]+'"'+(BASEWIN===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join("")+'</select></div>'+
-      '<span class="desc" style="margin:0">AI audit time = <b>Audited at &minus; Assigned at</b>. Manual time = Audit start &rarr; end time of full manual PDS audits.</span></div>';
+      '<span class="desc" style="margin:0">AI audit time = <b>Audited at &minus; Assigned at</b>. Manual time = Audit start &rarr; end time in the <b>PDS Audit Sheet only</b> (not Mounjaro, Non Pharma, WLP or Cancellation).</span></div>';
     if(!BASE){ h+='<div class="loading">Reading the manual PDS audit times…</div></div>'; out.html=h; return out; }
     var savedTot=out.saved!=null ? out.saved*mins.length/60 : null;
-    h+='<div class="vs" style="margin:10px 0 18px"><div><div class="lab">Full manual audit</div><div class="big">'+f1(baseMed)+' <small style="font-size:14px">min</small></div><div class="muted" style="font-size:11.5px">median of '+fi(bm.length)+' audits &middot; average '+f1(baseMean)+' min<br>'+esc(bLabel)+(out.baseExcl?'<br>'+fi(out.baseExcl)+' outliers left out (over '+f1(out.baseFence)+' min)':'')+'</div></div>'+
+    h+='<div class="vs" style="margin:10px 0 18px"><div><div class="lab">Full manual PDS audit</div><div class="big">'+f1(baseMed)+' <small style="font-size:14px">min</small></div><div class="muted" style="font-size:11.5px">median of '+fi(bm.length)+' audits &middot; average '+f1(baseMean)+' min<br>'+esc(bLabel)+(out.baseExcl?'<br>'+fi(out.baseExcl)+' outliers left out (over '+f1(out.baseFence)+' min)':'')+'</div></div>'+
       '<div class="arrow" style="background:'+(out.saved>=0?'color-mix(in srgb,var(--good) 16%,var(--surface));color:var(--good)':'color-mix(in srgb,var(--crit) 14%,var(--surface));color:var(--crit)')+'">'+(out.saved==null?'—':(out.saved>=0?'&minus;':'+')+f1(Math.abs(out.saved))+' min<br>'+(out.saved>=0?'':'+')+f1(-out.savedP,0)+'%')+'</div>'+
-      '<div><div class="lab">AI audit + validation</div><div class="big">'+f1(aiMed)+' <small style="font-size:14px">min</small></div><div class="muted" style="font-size:11.5px">median of '+fi(mins.length)+' consults &middot; average '+f1(aiMean)+' min'+(excl?'<br>'+fi(excl)+' outliers left out (over '+f1(AIFENCE)+' min)':'')+'</div></div></div>';
+      '<div><div class="lab">AI PDS audit + validation</div><div class="big">'+f1(aiMed)+' <small style="font-size:14px">min</small></div><div class="muted" style="font-size:11.5px">median of '+fi(mins.length)+' consults &middot; average '+f1(aiMean)+' min'+(excl?'<br>'+fi(excl)+' outliers left out (over '+f1(AIFENCE)+' min)':'')+'</div></div></div>';
     h+='<div class="ai-tiles" style="margin-bottom:16px">'+
       tile("acc","Time saved per consult", out.saved==null?"—":f1(out.saved)+' min', 'median manual &minus; median AI-assisted')+
       tile(out.savedP>=0?"good":"bad","Faster by", out.savedP==null?"—":f1(out.savedP,0)+'%', 'share of the manual audit time saved')+
