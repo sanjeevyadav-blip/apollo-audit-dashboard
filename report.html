@@ -334,28 +334,41 @@
   }
 
   /* ================= loaders — copied as-is from the main dashboard so behaviour stays identical ================= */
+  /* PDS audits are read straight from the "PDS Audit Sheet" tab (explicit request, 28 Dec 2026). They used to
+     come from "Merge Overall Sheet", whose PDS rows stopped on 1 Dec 2026 (a #REF! row appears on 2 Dec), which
+     showed PDS audits and % Audited as 0 for every later day. Columns: N Date of Audit, O Auditor Name,
+     AJ Attained %, C Doctor Name, J Doctor Type, B Dr ID — checked against the header row that comes back; if
+     the tab's columns ever move, the header is read and the columns are found by name. */
+  var PDS_TAB = "PDS Audit Sheet";
   function loadAuditSummaryLive(){
-    var floor = isoDateNDaysAgo(400);
-    var tq = "select N,O,Q,S,H,L where O >= date '"+floor+"' and N <> 'PDS Cancellation' and N <> 'Non Pharma Audit'";
-    var url = "https://docs.google.com/spreadsheets/d/" + FILE_AUDIT + "/gviz/tq?tqx=out:csv&sheet=" + encodeURIComponent(MERGE_SHEET_NAME) + "&tq=" + encodeURIComponent(tq);
-    return fetch(url + "&_ts=" + Date.now(), {cache:"no-store"}).then(function(r){
-      if(!r.ok) throw new Error("http "+r.status);
-      return r.text();
-    }).then(function(csvText){
-      var rows = parseCSV(csvText);
+    function get(tq){
+      var url = "https://docs.google.com/spreadsheets/d/" + FILE_AUDIT + "/gviz/tq?tqx=out:csv&headers=3&sheet=" + encodeURIComponent(PDS_TAB) + "&tq=" + encodeURIComponent(tq);
+      return fetch(url + "&_ts=" + Date.now(), {cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.text(); }).then(parseCSV);
+    }
+    var WANT = [/^date of audit$/i, /^auditor name$/i, /^attained %$/i, /^doctor name$/i, /^doctor type$/i, /^dr id$/i];
+    function okHdr(h){ return h && WANT.every(function(re, i){ return i>=3 || re.test(String(h[i]||"").trim()); }); }
+    function letter(i){ var n=i+1, s=""; while(n>0){ var m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; }
+    return get("select N,O,AJ,C,J,B").then(function(rows){
+      if(okHdr(rows[0])) return rows;
+      return get("select * limit 1").then(function(h){
+        var hdr=(h[0]||[]).map(function(x){ return String(x).trim(); });
+        var idx=WANT.map(function(re){ for(var i=0;i<hdr.length;i++){ if(re.test(hdr[i])) return i; } return -1; });
+        if(idx[0]<0 || idx[1]<0 || idx[2]<0) throw new Error("PDS Audit Sheet columns not found");
+        return get("select "+idx.map(function(i){ return i<0 ? letter(idx[0]) : letter(i); }).join(",")).then(function(rows2){
+          if(idx[3]<0||idx[4]<0||idx[5]<0) rows2.forEach(function(r,k){ if(k>0){ if(idx[3]<0) r[3]=""; if(idx[4]<0) r[4]=""; if(idx[5]<0) r[5]=""; } });
+          return rows2; });
+      });
+    }).then(function(rows){
       if(rows.length < 2) throw new Error("no rows parsed");
       var out = [];
       for(var i=1;i<rows.length;i++){
-        var r = rows[i]; if(!r || r.length<4) continue;
-        var type = AUDIT_TYPE_MAP[(r[0]||"").trim()];
-        if(!type) continue;
-        var iso = parseDateMDY(r[1]);
-        if(!iso) continue;
-        var auditor = canonicalAuditorName(r[2]);
-        var scoreRaw = (r[3]||"").trim();
-        var score = null;
-        if(scoreRaw){ var num = parseFloat(scoreRaw.replace("%","")); if(!isNaN(num)) score = num/100; }
-        out.push([iso, type, auditor, score]);
+        var r = rows[i]; if(!r) continue;
+        var iso = parseFlexMDY(r[0]) || parseDateMDY(r[0]);
+        if(!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue;
+        var auditor = canonicalAuditorName(r[1]); if(!auditor) continue;
+        var scoreRaw = (r[2]||"").trim(), score = null;
+        if(scoreRaw){ var num = parseFloat(scoreRaw.replace("%","")); if(!isNaN(num)) score = /%/.test(scoreRaw) || num>1 ? num/100 : num; }
+        out.push([iso, "PDS", auditor, score]);
       }
       if(!out.length) throw new Error("no rows parsed");
       return out;
@@ -425,7 +438,7 @@
     {type:"Non Pharma", file:"1evS7P62DSEsrOed1Zf4T_Etf1QIRoIFchuA3YeYJtls", sheet:"Non Pharma Audit Sheet", headers:3},   /* Oct 2026 Non Pharma light copy */
     {type:"Non Pharma", file:"1GFnfg-l2iRhTXQMJ6s3LL0YtiSnRK_0WD6AVrLYYkGY", sheet:"Non Pharma Audit Sheet", headers:3},   /* Nov 2026 light copy (values only) */
     {type:"PDS- Mounjaro", file:"1PL-yTfCm6ZJa2gOtcXV_C1clCK0DSMY844FxtnDhckw", sheet:"PDS Mounjaro Audits from Jun 26", headers:0, hdrFix:{at:15, label:"Patient identification - -Age, Weight, Height, Marital Status, LMP (female patients)"}},
-    {type:"PDS- Mounjaro", file:"1GUocnux4UV3hDTs0fgQuRF9HHN1VJo4sj1j2kd4YkMA", sheet:"WLP_Audit_PDS-Mounjaro_Import", headers:0},   /* Sep–Oct 2026 Mounjaro (the live PDS-Mounjaro tab was reset in Nov) */
+    {type:"PDS- Mounjaro", file:"1weGqlN-Abz4ErZfm5aS-lrbtqstd2IZgr7O3feEHgrA", sheet:"PDS-Mounjaro", headers:1},   /* Sep–Nov 2026 Mounjaro: lite (values-only) copy of backup 1-msmBRlh… (backup list row 14) */
     {type:"WLP - Non Pharma", file:"1PL-yTfCm6ZJa2gOtcXV_C1clCK0DSMY844FxtnDhckw", sheet:"BS WLP from Feb 2026", headers:0}
   ];
   var ARCHIVE_CANCEL = {file:"13GgExKCC_7Gstbwl-TOSSSvNzuQ7YNDFvs5KvR903fc", sheet:"PDS Cancellation Sheet"};
@@ -480,7 +493,7 @@
   function archiveOnce(){
     if(ARCHIVE_PROMISE) return ARCHIVE_PROMISE;
     var cancelUrl="https://docs.google.com/spreadsheets/d/"+ARCHIVE_CANCEL.file+"/gviz/tq?tqx=out:csv&sheet="+encodeURIComponent(ARCHIVE_CANCEL.sheet);
-    ARCHIVE_PROMISE = arcCacheGet("dash_v4").then(function(hit){ if(hit) return hit;
+    ARCHIVE_PROMISE = arcCacheGet("dash_v5").then(function(hit){ if(hit) return hit;
      return arcSeq(ARCHIVE_SOURCES, function(s){ return loadArchiveSource(s).catch(function(){ return {audits:[],leads:[],times:[],failed:true}; }); }, {audits:[],leads:[],times:[],failed:true}).then(function(list){
       return fetch(cancelUrl+"&_ts="+Date.now(),{cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.text(); }).then(parseCancellationCsv).catch(function(){ return null; })
         .then(function(c){ return list.concat([c]); }); }).then(function(res){
@@ -490,7 +503,7 @@
       out.cancels.forEach(function(r){ r.arc=1; });
       /* lead rows for PDS Cancellation come from the archive cancel sheet: appointment date, or audit date − 1 */
       out.cancels.forEach(function(r){ var d=r.appt || (r.date ? addDaysIso(r.date,-1) : null); if(d) out.leads.push([d, "PDS Cancellation", 1]); });
-      if(!out.failed && !cancelFailed) arcCachePut("dash_v4", out);
+      if(!out.failed && !cancelFailed) arcCachePut("dash_v5", out);
       return out;
     }); });
     return ARCHIVE_PROMISE;
